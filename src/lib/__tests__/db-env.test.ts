@@ -19,10 +19,10 @@ describe('database environment validation', () => {
     delete process.env.SUPABASE_SERVICE_KEY;
     vi.resetModules();
 
-    const { dbListNotes } = await import('../db');
+    const { dbVerifyInviteCode } = await import('../db');
 
     await expect(
-      dbListNotes({ userId: '11111111-1111-4111-8111-111111111111' })
+      dbVerifyInviteCode('TEST')
     ).rejects.toThrow('缺少 SUPABASE_URL 或 SUPABASE_SERVICE_KEY 环境变量');
   });
 });

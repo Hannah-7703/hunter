@@ -2,10 +2,15 @@
 .next
 .vercel
 node_modules
+.local
+**/node_modules
+**/.next
+**/__pycache__
 coverage
 devlog
 docs
 .env*
+!.env.example
 npm-debug.log*
 yarn-debug.log*
 *.tsbuildinfo

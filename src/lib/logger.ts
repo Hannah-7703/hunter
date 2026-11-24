@@ -5,6 +5,9 @@ interface LogContext {
   errorType?: ErrorType;
   databaseCode?: string;
   failureCode?: string;
+  validationRule?: string;
+  candidateCount?: number;
+  affectedCount?: number;
   upstreamStatus?: number;
   attemptCount?: number;
   inputLength?: number;

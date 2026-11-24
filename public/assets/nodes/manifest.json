@@ -1,0 +1,282 @@
+[
+  {
+    "source": "assets/source-themes/scatter-white.png",
+    "output": "/assets/nodes/scatter-white.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 282,
+    "cropTop": 290,
+    "cropWidth": 687,
+    "cropHeight": 689
+  },
+  {
+    "source": "assets/source-themes/breeze/1.png",
+    "output": "/assets/nodes/breeze/1.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 290,
+    "cropWidth": 687,
+    "cropHeight": 691
+  },
+  {
+    "source": "assets/source-themes/breeze/2.png",
+    "output": "/assets/nodes/breeze/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 292,
+    "cropWidth": 687,
+    "cropHeight": 687
+  },
+  {
+    "source": "assets/source-themes/breeze/3.png",
+    "output": "/assets/nodes/breeze/3.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 292,
+    "cropWidth": 685,
+    "cropHeight": 687
+  },
+  {
+    "source": "assets/source-themes/breeze/4.png",
+    "output": "/assets/nodes/breeze/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 330,
+    "cropTop": 312,
+    "cropWidth": 597,
+    "cropHeight": 613
+  },
+  {
+    "source": "assets/source-themes/citrus/1.png",
+    "output": "/assets/nodes/citrus/1.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 328,
+    "cropTop": 312,
+    "cropWidth": 601,
+    "cropHeight": 613
+  },
+  {
+    "source": "assets/source-themes/citrus/2.png",
+    "output": "/assets/nodes/citrus/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 328,
+    "cropTop": 314,
+    "cropWidth": 599,
+    "cropHeight": 611
+  },
+  {
+    "source": "assets/source-themes/citrus/3.png",
+    "output": "/assets/nodes/citrus/3.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 328,
+    "cropTop": 314,
+    "cropWidth": 599,
+    "cropHeight": 611
+  },
+  {
+    "source": "assets/source-themes/citrus/4.png",
+    "output": "/assets/nodes/citrus/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 328,
+    "cropTop": 314,
+    "cropWidth": 599,
+    "cropHeight": 611
+  },
+  {
+    "source": "assets/source-themes/cocoa/1.png",
+    "output": "/assets/nodes/cocoa/1.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 292,
+    "cropWidth": 687,
+    "cropHeight": 687
+  },
+  {
+    "source": "assets/source-themes/cocoa/2.png",
+    "output": "/assets/nodes/cocoa/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 282,
+    "cropTop": 290,
+    "cropWidth": 689,
+    "cropHeight": 689
+  },
+  {
+    "source": "assets/source-themes/cocoa/3.png",
+    "output": "/assets/nodes/cocoa/3.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 292,
+    "cropWidth": 685,
+    "cropHeight": 687
+  },
+  {
+    "source": "assets/source-themes/cocoa/4.png",
+    "output": "/assets/nodes/cocoa/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 282,
+    "cropTop": 290,
+    "cropWidth": 687,
+    "cropHeight": 689
+  },
+  {
+    "source": "assets/source-themes/ember/2.png",
+    "output": "/assets/nodes/ember/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 330,
+    "cropTop": 312,
+    "cropWidth": 597,
+    "cropHeight": 613
+  },
+  {
+    "source": "assets/source-themes/ember/4.png",
+    "output": "/assets/nodes/ember/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 328,
+    "cropTop": 314,
+    "cropWidth": 599,
+    "cropHeight": 611
+  },
+  {
+    "source": "assets/source-themes/ember/pink-3.png",
+    "output": "/assets/nodes/ember/pink-3.png",
+    "sourceWidth": 1024,
+    "sourceHeight": 1024,
+    "cropLeft": 269,
+    "cropTop": 259,
+    "cropWidth": 489,
+    "cropHeight": 495
+  },
+  {
+    "source": "assets/source-themes/ember/pink-5.png",
+    "output": "/assets/nodes/ember/pink-5.png",
+    "sourceWidth": 1024,
+    "sourceHeight": 1024,
+    "cropLeft": 269,
+    "cropTop": 259,
+    "cropWidth": 487,
+    "cropHeight": 495
+  },
+  {
+    "source": "assets/source-themes/mocha/1.png",
+    "output": "/assets/nodes/mocha/1.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 328,
+    "cropTop": 316,
+    "cropWidth": 599,
+    "cropHeight": 609
+  },
+  {
+    "source": "assets/source-themes/mocha/2.png",
+    "output": "/assets/nodes/mocha/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 326,
+    "cropTop": 312,
+    "cropWidth": 601,
+    "cropHeight": 613
+  },
+  {
+    "source": "assets/source-themes/mocha/4.png",
+    "output": "/assets/nodes/mocha/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 326,
+    "cropTop": 312,
+    "cropWidth": 603,
+    "cropHeight": 615
+  },
+  {
+    "source": "assets/source-themes/sprout/2.png",
+    "output": "/assets/nodes/sprout/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 328,
+    "cropTop": 314,
+    "cropWidth": 599,
+    "cropHeight": 611
+  },
+  {
+    "source": "assets/source-themes/sprout/4.png",
+    "output": "/assets/nodes/sprout/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 292,
+    "cropWidth": 685,
+    "cropHeight": 687
+  },
+  {
+    "source": "assets/source-themes/tide/2.png",
+    "output": "/assets/nodes/tide/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 292,
+    "cropWidth": 687,
+    "cropHeight": 689
+  },
+  {
+    "source": "assets/source-themes/tide/3.png",
+    "output": "/assets/nodes/tide/3.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 290,
+    "cropWidth": 687,
+    "cropHeight": 689
+  },
+  {
+    "source": "assets/source-themes/tide/4.png",
+    "output": "/assets/nodes/tide/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 290,
+    "cropWidth": 687,
+    "cropHeight": 689
+  },
+  {
+    "source": "assets/source-themes/violet/2.png",
+    "output": "/assets/nodes/violet/2.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 290,
+    "cropWidth": 685,
+    "cropHeight": 689
+  },
+  {
+    "source": "assets/source-themes/violet/3.png",
+    "output": "/assets/nodes/violet/3.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 284,
+    "cropTop": 292,
+    "cropWidth": 685,
+    "cropHeight": 687
+  },
+  {
+    "source": "assets/source-themes/violet/4.png",
+    "output": "/assets/nodes/violet/4.png",
+    "sourceWidth": 1254,
+    "sourceHeight": 1254,
+    "cropLeft": 282,
+    "cropTop": 290,
+    "cropWidth": 689,
+    "cropHeight": 691
+  }
+]

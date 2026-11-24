@@ -1,0 +1,57 @@
+{
+  "family": "Aha Noto Serif SC",
+  "source": "NotoSerifSC-VariableFont_wght.ttf",
+  "sourceSha256": "e553aa4a7eb6e45ba39d7a562ef4b51ac5764d21ce9ea12995f264a9b3e63cd7",
+  "license": "SIL Open Font License 1.1",
+  "fallbackPolicy": "Use the CSS system fallback stack for emoji, rare extension ideographs and scripts outside these ranges.",
+  "subsets": [
+    {
+      "file": "noto-serif-sc-latin-symbols.woff2",
+      "unicodeRange": "U+0020-007E,U+00A0-00FF,U+2000-206F,U+2100-214F,U+2190-22FF,U+2300-23FF,U+2460-24FF,U+2500-257F,U+25A0-27BF,U+2E00-2FFF,U+3000-303F,U+3040-30FF,U+3100-312F,U+31A0-31BF,U+3200-33FF,U+FE10-FE6F,U+FF00-FFEF",
+      "glyphCount": 2251,
+      "byteSize": 525616
+    },
+    {
+      "file": "noto-serif-sc-cjk-ext-a.woff2",
+      "unicodeRange": "U+3400-4DBF",
+      "glyphCount": 6592,
+      "byteSize": 2539352
+    },
+    {
+      "file": "noto-serif-sc-cjk-01.woff2",
+      "unicodeRange": "U+4E00-5FFF",
+      "glyphCount": 4608,
+      "byteSize": 1638292
+    },
+    {
+      "file": "noto-serif-sc-cjk-02.woff2",
+      "unicodeRange": "U+6000-6FFF",
+      "glyphCount": 4096,
+      "byteSize": 1625348
+    },
+    {
+      "file": "noto-serif-sc-cjk-03.woff2",
+      "unicodeRange": "U+7000-7FFF",
+      "glyphCount": 4096,
+      "byteSize": 1752272
+    },
+    {
+      "file": "noto-serif-sc-cjk-04.woff2",
+      "unicodeRange": "U+8000-8FFF",
+      "glyphCount": 4096,
+      "byteSize": 1645956
+    },
+    {
+      "file": "noto-serif-sc-cjk-05.woff2",
+      "unicodeRange": "U+9000-9FFF",
+      "glyphCount": 4096,
+      "byteSize": 1875412
+    },
+    {
+      "file": "noto-serif-sc-cjk-compat.woff2",
+      "unicodeRange": "U+F900-FAFF",
+      "glyphCount": 137,
+      "byteSize": 60664
+    }
+  ]
+}

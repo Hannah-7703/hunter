@@ -1,13 +1,17 @@
 {
-  "name": "code",
+  "name": "aha-hunter-desktop",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --turbopack",
+    "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "db:preview": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-remote.ps1 -Target preview",
     "db:preview:apply": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-remote.ps1 -Target preview -Apply",
     "db:production": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-remote.ps1 -Target production",

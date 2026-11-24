@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'crypto';
 import { dbValidateSession, dbCreateSession } from '@/lib/db';
-import type { RequestContext } from '@/shared/types';
+import type { RequestContext } from '@/shared/requestContext';
 
 const COOKIE_NAME = 'hunter_session';
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 天（秒）
