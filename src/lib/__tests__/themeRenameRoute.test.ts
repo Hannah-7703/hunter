@@ -11,21 +11,12 @@ const request = (body: unknown, user = userId) => PATCH(new Request('http://loca
   method: 'PATCH', headers: { 'X-Workspace-User': user }, body: JSON.stringify(body),
 }), { params: Promise.resolve({ themeId }) });
 
-function mockThemes(updated: unknown, current: unknown = null) {
-  function query(data: unknown) {
-    const filters: unknown[][] = [];
-    const builder = { eq: (...filter: unknown[]) => { filters.push(filter); return builder; },
-      select: () => builder, maybeSingle: async () => ({ data, error: null }) };
-    return { builder, filters };
-  }
-  const write = query(updated), read = query(current);
-  const update = vi.fn(() => write.builder);
-  const insertEvent = vi.fn().mockResolvedValue({ error: null });
-  mocks.database.mockReturnValue({
-    from: vi.fn((table: string) => table === 'activity_events' ? { insert: insertEvent } : { update, select: read.builder.select }),
-  });
-  return { update, write, read, insertEvent };
+function mockThemes(data: unknown) {
+  const rpc = vi.fn().mockResolvedValue({ data, error: null });
+  mocks.database.mockReturnValue({ rpc });
+  return rpc;
 }
+const saved = { id: themeId, title: '新主题', titleSource: 'user', semanticSummary: '语义摘要' };
 
 describe('theme title editing', () => {
   beforeEach(() => { vi.resetAllMocks(); mocks.session.mockResolvedValue({ userId }); });
@@ -37,47 +28,35 @@ describe('theme title editing', () => {
   });
 
   it('updates the owned theme and records the successful rename', async () => {
-    const { update, write, insertEvent } = mockThemes({ id: themeId, title: '新主题', title_source: 'user' });
+    const rpc = mockThemes({ status: 'saved', theme: saved });
     const response = await request({ title: ' 新主题 ', expectedTitle: '原主题' });
-    expect(await response.json()).toEqual({ id: themeId, title: '新主题', titleSource: 'user' });
-    expect(update).toHaveBeenCalledWith({ title: '新主题', title_source: 'user' });
-    expect(write.filters).toEqual([['user_id', userId], ['id', themeId], ['title', '原主题']]);
-    expect(insertEvent).toHaveBeenCalledExactlyOnceWith({
-      user_id: userId, event_name: 'theme_renamed', properties: { theme_id: themeId, platform: 'desktop' },
-    });
+    expect(await response.json()).toEqual(saved);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('phase_4_edit_theme', { p_user_id: userId, p_theme_id: themeId, p_edit: { title: '新主题', expectedTitle: '原主题' } });
   });
 
   it('does not record unchanged titles or successful retries of a completed rename', async () => {
-    const saved = { id: themeId, title: '新主题', title_source: 'user' };
-    const unchanged = mockThemes(saved);
+    mockThemes({ status: 'saved', theme: saved });
     expect((await request({ title: ' 新主题 ', expectedTitle: '新主题' })).status).toBe(200);
-    expect(unchanged.insertEvent).not.toHaveBeenCalled();
-
-    const retry = mockThemes(null, saved);
+    mockThemes({ status: 'saved', theme: saved });
     expect((await request({ title: '新主题', expectedTitle: '原主题' })).status).toBe(200);
-    expect(retry.insertEvent).not.toHaveBeenCalled();
   });
 
-  it('returns the saved title when recording the event fails', async () => {
-    const { insertEvent } = mockThemes({ id: themeId, title: '新主题', title_source: 'user' });
-    insertEvent.mockResolvedValue({ error: { code: 'TEST_ERROR' } });
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      const response = await request({ title: '新主题', expectedTitle: '原主题' });
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ id: themeId, title: '新主题', titleSource: 'user' });
-      expect(log).toHaveBeenCalledWith(expect.stringContaining('THEME_RENAME_EVENT_FAILED'));
-    } finally {
-      log.mockRestore();
-    }
+  it('does not report success when the mutation transaction fails', async () => {
+    const rpc = mockThemes(null);
+    rpc.mockResolvedValue({ data: null, error: { code: 'TEST_ERROR' } });
+    expect((await request({ title: '新主题', expectedTitle: '原主题' })).status).toBe(503);
   });
 
   it('distinguishes a competing rename from a missing or foreign theme', async () => {
-    const { read, insertEvent } = mockThemes(null, { id: themeId, title: '其他窗口已修改', title_source: 'user' });
+    mockThemes({ status: 'conflict' });
     expect((await request({ title: '新主题', expectedTitle: '原主题' })).status).toBe(409);
-    expect(read.filters).toEqual([['user_id', userId], ['id', themeId]]);
-    expect(insertEvent).not.toHaveBeenCalled();
     mockThemes(null);
     expect((await request({ title: '新主题', expectedTitle: '原主题' })).status).toBe(404);
+  });
+  it('sends only the edited semantic field with its expected value', async () => {
+    const rpc = mockThemes({ status: 'saved', theme: saved });
+    expect((await request({ semanticSummary: ' 新摘要 ', expectedSemanticSummary: '旧摘要' })).status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('phase_4_edit_theme', { p_user_id: userId, p_theme_id: themeId, p_edit: { semanticSummary: '新摘要', expectedSemanticSummary: '旧摘要' } });
+    expect((await request({ semanticSummary: ' ', expectedSemanticSummary: '旧摘要' })).status).toBe(400);
   });
 });

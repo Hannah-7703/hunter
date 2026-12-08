@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { getNodeAsset, scatterAsset, themeAssetManifest } from '@/lib/assetManifest';
-import { clampScale, DEFAULT_VIEWPORT, fitViewport, getBounds, getDensestScatterCenter, getNodeContentLevel, hasDragged, hasVisibleBall, MAX_SCALE, MIN_SCALE } from '@/lib/canvasMath';
+import { getNodeAsset, getNodeFlowColor, scatterAsset, themeAssetManifest } from '@/lib/assetManifest';
+import { clampScale, DEFAULT_VIEWPORT, fitViewport, getBounds, getDensestScatterCenter, getNodeContentLevel, hasDragged, hasVisibleBall, MAX_SCALE, MIN_SCALE, scaleToZoomPercent, zoomPercentToScale } from '@/lib/canvasMath';
 import { THEME_COLOR_KEYS } from '@/shared/domain';
 
 describe('Phase 2 canvas contract', () => {
@@ -13,6 +13,13 @@ describe('Phase 2 canvas contract', () => {
     expect(getNodeContentLevel(1, 104)).toBe('title');
     expect(getNodeContentLevel(1.6, 104)).toBe('detail');
     expect(getNodeContentLevel(1.15, 148)).toBe('detail');
+  });
+  it('keeps 10 percent unchanged and maps the previous 50 percent size to 100 percent', () => {
+    expect(zoomPercentToScale(10)).toBeCloseTo(0.1);
+    expect(zoomPercentToScale(100)).toBeCloseTo(0.5);
+    expect(zoomPercentToScale(30) / zoomPercentToScale(10)).toBeLessThan(2);
+    expect(scaleToZoomPercent(0.5)).toBe(100);
+    expect(zoomPercentToScale(300)).toBe(MAX_SCALE);
   });
 
   it('fits content with padding and resets an empty canvas', () => {
@@ -47,6 +54,8 @@ describe('Phase 2 canvas contract', () => {
     expect(THEME_COLOR_KEYS.every(key => themeAssetManifest[key].length > 0)).toBe(true);
     expect(getNodeAsset('same-id', 'breeze')).toBe(getNodeAsset('same-id', 'breeze'));
     expect(getNodeAsset('scatter-id', null)).toBe(scatterAsset);
+    expect(getNodeFlowColor(scatterAsset)).toBe('#ffffff');
+    expect(Object.values(themeAssetManifest).flat().every(asset => /^#[0-9a-f]{6}$/.test(getNodeFlowColor(asset)) && getNodeFlowColor(asset) !== '#ffffff')).toBe(true);
     const publicDirectory = path.resolve(import.meta.dirname, '../../../public');
     expect([...Object.values(themeAssetManifest).flat(), scatterAsset].every(asset => existsSync(path.join(publicDirectory, asset.replace('/assets/', 'assets/'))))).toBe(true);
   });

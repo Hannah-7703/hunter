@@ -4,13 +4,23 @@ export type CanvasBounds = { minX: number; minY: number; maxX: number; maxY: num
 export type CanvasViewport = { panX: number; panY: number; scale: number };
 
 export const MIN_SCALE = 0.1;
-export const MAX_SCALE = 3;
+export const MIN_ZOOM_PERCENT = 10;
+export const MAX_ZOOM_PERCENT = 300;
+export const MAX_SCALE = 0.1 + (MAX_ZOOM_PERCENT - MIN_ZOOM_PERCENT) * 0.4 / 90;
 export const DEFAULT_VIEWPORT: CanvasViewport = { panX: 0, panY: 0, scale: 0.3 };
 export const DRAG_THRESHOLD_PX = 6;
 export const FIT_PADDING_PX = 64;
 
 export function clampScale(scale: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+}
+
+export function zoomPercentToScale(percent: number): number {
+  return clampScale(MIN_SCALE + (percent - MIN_ZOOM_PERCENT) * 0.4 / 90);
+}
+
+export function scaleToZoomPercent(scale: number): number {
+  return Math.round(MIN_ZOOM_PERCENT + (clampScale(scale) - MIN_SCALE) * 90 / 0.4);
 }
 
 export function getNodeContentLevel(scale: number, diameter: number): 'material' | 'title' | 'detail' {

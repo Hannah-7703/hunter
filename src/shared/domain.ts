@@ -49,6 +49,8 @@ export interface MindNode {
   detail: string;
   canvasX: number;
   canvasY: number;
+  version: string;
+  listOrder: number;
   createdAt: string;
   updatedAt: string;
 }

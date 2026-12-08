@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearAcceptedDraft, restoreDraft, restorePendingDrafts, storeDraft, type DraftStorage } from '@/lib/draftStorage';
+import { clearAcceptedDraft, enqueueSubmittedDraft, restoreDraft, restorePendingDrafts, storeDraft, type DraftStorage } from '@/lib/draftStorage';
 class MemoryStorage implements DraftStorage {
   data = new Map<string, string>();
   get length() { return this.data.size; }
@@ -11,6 +11,25 @@ class MemoryStorage implements DraftStorage {
 const first = { operationId: '734cc890-1b04-4f37-b057-37900e7fac35', text: '第一篇原文', submitted: false };
 const second = { operationId: '734cc890-1b04-4f37-b057-37900e7fac36', text: '第二篇草稿', submitted: false };
 describe('user-scoped durable local drafts', () => {
+  it('queues voice independently and cleans acceptance without disturbing the text editor', () => {
+    const storage = new MemoryStorage(); storeDraft(storage, 'a', first);
+    const voice = { ...second, fromVoice: true, submitted: true };
+    expect(enqueueSubmittedDraft(storage, 'a', voice)).toBe(true);
+    expect(restoreDraft(storage, 'a')).toEqual(first);
+    expect(restorePendingDrafts(storage, 'a')).toEqual([voice]);
+    expect(restorePendingDrafts(storage, 'b')).toEqual([]);
+    expect(enqueueSubmittedDraft(storage, 'a', { ...voice, text: '已冻结后修改' })).toBe(false);
+    expect(enqueueSubmittedDraft(storage, 'a', { ...voice, fromVoice: false })).toBe(false);
+    expect(enqueueSubmittedDraft(storage, 'a', voice)).toBe(true);
+    clearAcceptedDraft(storage, 'a', voice.operationId);
+    expect(restoreDraft(storage, 'a')).toEqual(first);
+  });
+  it('rejects a corrupted voice source rather than treating it as text', () => {
+    const storage = new MemoryStorage(); storeDraft(storage, 'a', first);
+    storage.data.set(`aha-v3:a:draft:${first.operationId}`, JSON.stringify({ ...first, fromVoice: 'true' }));
+    expect(() => restoreDraft(storage, 'a')).toThrow('INVALID_LOCAL_DRAFT');
+    expect(() => restorePendingDrafts(storage, 'a')).toThrow('INVALID_LOCAL_DRAFT');
+  });
   it('restores repeatedly without deleting content and never exposes another account', () => {
     const storage = new MemoryStorage(); storeDraft(storage, 'user-a', first);
     expect(restoreDraft(storage, 'user-a')).toEqual(first);

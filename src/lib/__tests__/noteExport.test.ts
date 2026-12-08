@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteFilename, noteMarkdown } from '@/lib/noteExport';
+import { noteFilename, noteMarkdown, themeMarkdown } from '@/lib/noteExport';
 
 describe('note Markdown export', () => {
   it('exports all saved content in order and preserves multiline details', () => {
@@ -15,5 +15,10 @@ describe('note Markdown export', () => {
     expect(markdown).not.toContain('## 情绪洞察');
     expect(noteFilename('标题/副标题?')).toBe('标题_副标题_.md');
     expect(noteFilename('')).toBe('笔记.md');
+  });
+  it('exports exactly the displayed theme content in its current order', () => {
+    expect(themeMarkdown('主题', [{ label: '要点一', detail: '第一行\n第二行', source: '来源' }, { label: '*要点二*', detail: '详情' }], '暂无节点'))
+      .toBe('# 主题\n\n## 要点一\n\n第一行\n第二行\n\n来源\n\n## \\*要点二\\*\n\n详情\n');
+    expect(themeMarkdown('尚未归类', [], '暂无未归类节点')).toBe('# 尚未归类\n\n暂无未归类节点\n');
   });
 });

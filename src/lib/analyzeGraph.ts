@@ -3,6 +3,7 @@ import type { KeyPoint, Theme } from '@/shared/domain';
 import { parseClusters, parseThemeMatches, type ClusterResult, type ClusterValidationRule, type GraphCandidate, type ThemeMatch } from '@/shared/graphAnalysis';
 import type { AiFailureCode } from '@/lib/diagnostics';
 import { logError } from '@/lib/logger';
+import { graphExampleMessages } from '@/lib/graphExamples';
 
 function classificationSteps(mode: 'match' | 'cluster'): string {
   return `【总原则】
@@ -165,11 +166,15 @@ const THEME_BOUNDARIES = `【主题边界与命名】
 export class GraphAnalysisError extends Error {
   constructor(readonly code: AiFailureCode, readonly upstreamStatus?: number) { super(code); }
 }
-async function requestJson(prompt: string, input: unknown): Promise<unknown> {
+async function requestJson(prompt: string, input: unknown, mode: 'match' | 'cluster'): Promise<unknown> {
   const started = Date.now();
   const serializedInput = JSON.stringify(input);
   // DeepSeek JSON mode requires the literal word JSON in the messages.
-  const result = await deepseekChat([{ role: 'system', content: `${prompt}\n请严格输出 JSON，不输出 Markdown 或其他文本。` }, { role: 'user', content: serializedInput }],
+  const result = await deepseekChat([
+    { role: 'system', content: `${prompt}\n【示例使用原则】\n前面的输入与回答是人工分类示例，只用于展示边界和粒度，不是固定主题目录。最后一条用户消息才是本轮待处理数据；只使用本轮ID，不复制示例中的ID、成员关系或主题名称。\n请严格输出 JSON，不输出 Markdown 或其他文本。` },
+    ...graphExampleMessages(mode),
+    { role: 'user', content: serializedInput },
+  ],
     { temperature: 0.2, max_tokens: 8192, timeout: 30000, response_format: { type: 'json_object' } });
   if ('error' in result) {
     logError('GRAPH_AI_REQUEST_FAILED', { route: '/api/operations/:operationId/graph', errorType: 'AI_UPSTREAM',
@@ -264,7 +269,7 @@ pointId 必须逐字复制输入中的要点 ID。
 themeId 必须是本轮已有主题的 ID，或 JSON null。
 每条要点只能匹配一个主题。
 不输出类型、分类依据、分析过程、颜色、坐标或其他字段。`,
-    { points, themes: themes.map(theme => ({ id: theme.id, title: theme.title, semanticSummary: theme.semanticSummary })) });
+    { points, themes: themes.map(theme => ({ id: theme.id, title: theme.title, semanticSummary: theme.semanticSummary })) }, 'match');
   return parseThemeMatches(output, points, themes);
 }
 const CLUSTER_VALIDATION_PREFIX = 'GRAPH_CLUSTER_VALIDATION:';
@@ -377,6 +382,6 @@ semanticSummary 必须是非空字符串，最多 2000 个字符。
 没有可靠分组时，groups 返回空数组。
 
 不输出 type、具体或可复用标签、分类依据、分析过程、颜色、坐标或其他字段。${clusterCorrection(previousErrorCode)}`,
-    { candidates: candidates.map(({ id, noteId, summary, detail, type }) => ({ id, noteId, summary, detail, type })) });
+    { candidates: candidates.map(({ id, noteId, summary, detail, type }) => ({ id, noteId, summary, detail, type })) }, 'cluster');
   return parseClusters(output, candidates);
 }

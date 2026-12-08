@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { noteFilename, noteMarkdown } from '@/lib/noteExport';
 
-export function NoteExport({ getContent, available }: { getContent: () => Parameters<typeof noteMarkdown>[0]; available: boolean }) {
+type ExportProps = { available: boolean } & ({ getContent: () => Parameters<typeof noteMarkdown>[0]; getMarkdown?: never; title?: never }
+  | { getContent?: never; getMarkdown: () => string; title: string });
+export function NoteExport({ getContent, getMarkdown, title, available }: ExportProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const [feedback, setFeedback] = useState('');
@@ -19,13 +21,13 @@ export function NoteExport({ getContent, available }: { getContent: () => Parame
 
   async function exportNote(copy: boolean) {
     try {
-      const content = getContent();
-      const markdown = noteMarkdown(content);
+      const content = getContent?.();
+      const markdown = getMarkdown ? getMarkdown() : noteMarkdown(content!);
       if (copy) await navigator.clipboard.writeText(markdown);
       else {
         const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
         const anchor = document.createElement('a');
-        anchor.href = url; anchor.download = noteFilename(content.title);
+        anchor.href = url; anchor.download = noteFilename(title ?? content!.title);
         document.body.append(anchor); anchor.click(); anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
@@ -42,7 +44,7 @@ export function NoteExport({ getContent, available }: { getContent: () => Parame
       if (menu.current) menu.current.open = false;
       trigger.current?.focus({ preventScroll: true });
     }}>
-      <summary ref={trigger} aria-label="导出笔记" title="导出笔记">
+      <summary ref={trigger} aria-label={getMarkdown ? '导出主题' : '导出笔记'} title={getMarkdown ? '导出主题' : '导出笔记'}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
       </summary>
       <div className="note-export-options">

@@ -35,11 +35,11 @@ export function parseSubmitNote(value: unknown): SubmitNoteInput {
     !isOperationId(value.operationId) || typeof value.content !== 'string' || value.content.length > MAX_INPUT_LENGTH ||
     !/[\p{L}\p{N}]/u.test(value.content) ||
     /^[嗯呃额啊唔哦噢呐喔哎唉欸]+$/u.test(value.content.replace(/[\p{P}\s]/gu, '')) ||
-    (value.fromVoice !== undefined && value.fromVoice !== false)) {
+    (value.fromVoice !== undefined && typeof value.fromVoice !== 'boolean')) {
     throw new OperationInputError('INVALID_INPUT');
   }
   // Preserve whitespace in the actual submission; normalization belongs to cleanedOriginal.
-  return { operationId: value.operationId.toLowerCase(), content: value.content, fromVoice: false };
+  return { operationId: value.operationId.toLowerCase(), content: value.content, fromVoice: value.fromVoice === true };
 }
 
 export function parseOrganizedResult(value: unknown, operationId: string, requireType = false): OrganizedResult {

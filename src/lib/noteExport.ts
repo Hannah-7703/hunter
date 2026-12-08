@@ -16,3 +16,8 @@ export function noteFilename(title: string): string {
   const name = title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[.\s]+$/g, '').slice(0, 100);
   return `${name || '笔记'}.md`;
 }
+
+export function themeMarkdown(title: string, nodes: readonly { label: string; detail: string; source?: string }[], emptyText: string): string {
+  return [`# ${escapeText(title)}`, ...nodes.map(node => `## ${lines(node.label)}\n\n${lines(node.detail)}${node.source ? `\n\n${lines(node.source)}` : ''}`),
+    ...(nodes.length ? [] : [lines(emptyText)])].join('\n\n') + '\n';
+}

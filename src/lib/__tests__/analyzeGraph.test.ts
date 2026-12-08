@@ -4,6 +4,7 @@ vi.mock('@/lib/deepseekClient', () => ({ deepseekChat: mocks.chat }));
 vi.mock('@/lib/logger', () => ({ logError: mocks.log }));
 import { clusterScatters, matchThemes } from '@/lib/analyzeGraph';
 import { phase1FixtureThemes } from '@/shared/fixtures/phase1';
+import { parseClusters, parseThemeMatches } from '@/shared/graphAnalysis';
 const point = { id: 'one', summary: '要点', detail: '详情' };
 const candidate = { ...point, noteId: 'note', nodeId: 'node', isNew: true };
 describe('graph model request boundaries', () => {
@@ -25,7 +26,13 @@ describe('graph model request boundaries', () => {
   it('accepts no-group analysis and passes note provenance without exposing category labels', async () => {
     mocks.chat.mockResolvedValue({ content: JSON.stringify({ groups: [], ungroupedIds: ['one', 'two'] }) });
     expect((await clusterScatters([candidate, { ...candidate, id: 'two' }])).groups).toEqual([]);
-    const payload = JSON.parse(mocks.chat.mock.calls[0][0][1].content);
+    const messages = mocks.chat.mock.calls[0][0];
+    const payload = JSON.parse(messages.at(-1).content);
+    expect(messages.map((message: { role: string }) => message.role)).toEqual(['system', 'user', 'assistant', 'user', 'assistant', 'user', 'assistant', 'user']);
+    const exampleInputs = [1, 3, 5].map(index => JSON.parse(messages[index].content).candidates);
+    for (let index = 0; index < exampleInputs.length; index++) {
+      expect(() => parseClusters(JSON.parse(messages[index * 2 + 2].content), exampleInputs[index])).not.toThrow();
+    }
     expect(Object.keys(payload.candidates[0])).toEqual(['id', 'noteId', 'summary', 'detail']);
     expect(payload.candidates[0].noteId).toBe('note');
     expect(mocks.chat.mock.calls[0][0][0].content).toMatch(/JSON/);
@@ -36,8 +43,14 @@ describe('graph model request boundaries', () => {
       .mockResolvedValueOnce({ content: JSON.stringify({ groups: [], ungroupedIds: ['one', 'two'] }) });
     await matchThemes([typed], phase1FixtureThemes);
     await clusterScatters([typed, { ...candidate, id: 'two' }]);
-    expect(JSON.parse(mocks.chat.mock.calls[0][0][1].content).points[0].type).toBe(typed.type);
-    const { candidates } = JSON.parse(mocks.chat.mock.calls[1][0][1].content);
+    expect(JSON.parse(mocks.chat.mock.calls[0][0].at(-1).content).points[0].type).toBe(typed.type);
+    const matchingMessages = mocks.chat.mock.calls[0][0];
+    for (const index of [1, 3, 5]) {
+      const input = JSON.parse(matchingMessages[index].content);
+      expect(() => parseThemeMatches(JSON.parse(matchingMessages[index + 1].content), input.points, input.themes)).not.toThrow();
+    }
+    expect(JSON.parse(matchingMessages[6].content).matches.map((match: { themeId: string | null }) => match.themeId)).toEqual(['example-theme-3-1', 'example-theme-3-1', null, null]);
+    const { candidates } = JSON.parse(mocks.chat.mock.calls[1][0].at(-1).content);
     expect(candidates[0].type).toBe(typed.type);
     expect(candidates[1]).not.toHaveProperty('type');
   });
@@ -57,7 +70,7 @@ describe('graph model request boundaries', () => {
     expect(duplicate[0].content).not.toContain('上一轮有分组不足两个节点');
     expect(legacy[0].content).toBe(first[0].content);
     expect(first[0].content).not.toContain('【本轮纠错】');
-    expect(small[1].content).toBe(first[1].content);
+    expect(small.at(-1).content).toBe(first.at(-1).content);
   });
   it('records only safe upstream status metadata and preserves it for diagnosis', async () => {
     mocks.chat.mockResolvedValue({ error: { code: 'AI_UPSTREAM_HTTP', upstreamStatus: 429 } });

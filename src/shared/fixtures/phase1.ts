@@ -68,18 +68,18 @@ export const phase1FixtureMindNodes: MindNode[] = [
         id: `30000000-0000-4000-8000-${String(index * 2 + 1).padStart(12, '0')}`,
         userId, noteId, sourceItemId: `kp-${seed.colorKey}-1`, sourceType: 'note_key_point' as const, themeId: theme.id,
         label: `${seed.title}的第一条线索`, detail: `${seed.semanticSummary}这是一条用于桌面端视觉验收的静态核心观点。`,
-        canvasX: seed.canvasX + offsets[0][0], canvasY: seed.canvasY + offsets[0][1], createdAt: now, updatedAt: now,
+        canvasX: seed.canvasX + offsets[0][0], canvasY: seed.canvasY + offsets[0][1], version: '1', listOrder: 1, createdAt: now, updatedAt: now,
       },
       {
         id: `30000000-0000-4000-8000-${String(index * 2 + 2).padStart(12, '0')}`,
         userId, noteId, sourceItemId: `kp-${seed.colorKey}-2`, sourceType: 'note_key_point' as const, themeId: theme.id,
         label: `${seed.title}的延伸观察`, detail: '同一主题内的节点允许以不同尺寸与信息密度出现，但都保留可回溯的核心观点来源。',
-        canvasX: seed.canvasX + offsets[1][0], canvasY: seed.canvasY + offsets[1][1], createdAt: now, updatedAt: now,
+        canvasX: seed.canvasX + offsets[1][0], canvasY: seed.canvasY + offsets[1][1], version: '1', listOrder: 2, createdAt: now, updatedAt: now,
       },
     ];
   }),
-  { id: '30000000-0000-4000-8000-000000000017', userId, noteId, sourceItemId: 'kp-scatter-1', sourceType: 'note_key_point', themeId: null, label: '尚未归类的想法', detail: '未归类节点以白色散点呈现，保留独立于主题色的文字语义。', canvasX: 90, canvasY: 470, createdAt: now, updatedAt: now },
-  { id: '30000000-0000-4000-8000-000000000018', userId, noteId, sourceItemId: 'kp-scatter-2', sourceType: 'note_key_point', themeId: null, label: '等待靠近的观察', detail: '散点只在本阶段展示，不自动聚类、不生成主题，也不写入数据库。', canvasX: 1530, canvasY: 430, createdAt: now, updatedAt: now },
+  { id: '30000000-0000-4000-8000-000000000017', userId, noteId, sourceItemId: 'kp-scatter-1', sourceType: 'note_key_point', themeId: null, label: '尚未归类的想法', detail: '未归类节点以白色散点呈现，保留独立于主题色的文字语义。', canvasX: 90, canvasY: 470, version: '1', listOrder: 1, createdAt: now, updatedAt: now },
+  { id: '30000000-0000-4000-8000-000000000018', userId, noteId, sourceItemId: 'kp-scatter-2', sourceType: 'note_key_point', themeId: null, label: '等待靠近的观察', detail: '散点只在本阶段展示，不自动聚类、不生成主题，也不写入数据库。', canvasX: 1530, canvasY: 430, version: '1', listOrder: 2, createdAt: now, updatedAt: now },
 ];
 
 export const phase1FixtureActivityEvents: ActivityEvent[] = [{

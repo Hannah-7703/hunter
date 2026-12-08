@@ -6,7 +6,7 @@ const tables = { notes: 'notes', themes: 'themes', nodes: 'mind_nodes', operatio
 const columns = {
   notes: 'id,user_id,title,from_voice,audio_duration,cleaned_original,key_points,emotion_insight,content_version,created_at,updated_at',
   themes: 'id,user_id,title,semantic_summary,title_source,color_key,canvas_x,canvas_y,created_at,updated_at',
-  nodes: 'id,user_id,note_id,source_item_id,source_type,theme_id,label,detail,canvas_x,canvas_y,created_at,updated_at',
+  nodes: 'id,user_id,note_id,source_item_id,source_type,theme_id,label,detail,canvas_x,canvas_y,node_version,list_order,created_at,updated_at',
   operations: 'operation_id,note_id,stage,version,failed_stage,error_code,retry_count,next_retry_at,created_at,cluster_outcome',
 } as const;
 
@@ -21,7 +21,7 @@ function mapItem<K extends WorkspaceCollection>(collection: K, row: Record<strin
     titleSource: row.title_source as 'ai' | 'user', colorKey: row.color_key as ThemeColorKey, canvasX: Number(row.canvas_x), canvasY: Number(row.canvas_y) };
   else if (collection === 'nodes') item = { ...common, noteId: row.note_id as string, sourceItemId: row.source_item_id as string,
     sourceType: 'note_key_point', themeId: row.theme_id as string | null, label: row.label as string, detail: row.detail as string,
-    canvasX: Number(row.canvas_x), canvasY: Number(row.canvas_y) };
+    canvasX: Number(row.canvas_x), canvasY: Number(row.canvas_y), version: String(row.node_version), listOrder: Number(row.list_order) };
   else item = publicOperationStatus(row);
   return item as WorkspaceItems[K];
 }

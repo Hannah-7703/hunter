@@ -33,7 +33,8 @@ export function decodeGraphSnapshot(value: unknown): GraphSnapshot {
   const themes: Theme[] = raw.themes.map(row => ({ ...common(row), title: row.title as string, semanticSummary: row.semantic_summary as string,
     titleSource: row.title_source as Theme['titleSource'], colorKey: row.color_key as Theme['colorKey'], canvasX: Number(row.canvas_x), canvasY: Number(row.canvas_y) }));
   const nodes: MindNode[] = raw.nodes.map(row => ({ ...common(row), noteId: row.note_id as string, sourceItemId: row.source_item_id as string,
-    sourceType: 'note_key_point', themeId: row.theme_id as string | null, label: row.label as string, detail: row.detail as string, canvasX: Number(row.canvas_x), canvasY: Number(row.canvas_y) }));
+    sourceType: 'note_key_point', themeId: row.theme_id as string | null, label: row.label as string, detail: row.detail as string, canvasX: Number(row.canvas_x), canvasY: Number(row.canvas_y),
+    version: String(row.node_version ?? 1), listOrder: Number(row.list_order ?? 0) }));
   return { operationId: raw.operationId, noteId: raw.noteId, keyPoints: raw.keyPoints, themes, nodes };
 }
 export interface GraphLease {

@@ -22,6 +22,11 @@ describe('desktop operation boundary', () => {
     expect(response.status).toBe(202);
     expect(mocks.accept).toHaveBeenCalledWith('session-user', { operationId, content: '  内容\n', fromVoice: false });
   });
+  it('passes the confirmed voice source with exact text through the existing endpoint', async () => {
+    mocks.accept.mockResolvedValue({ operationId, noteId: 'voice-note', stage: 'pending' });
+    expect((await POST(request({ operationId, content: '  录音确认稿\n', fromVoice: true }))).status).toBe(202);
+    expect(mocks.accept).toHaveBeenCalledWith('session-user', { operationId, content: '  录音确认稿\n', fromVoice: true });
+  });
   it('rejects spoofed user and invalid JSON', async () => {
     expect((await POST(request({ operationId, content: '内容', userId: 'other' }))).status).toBe(400);
     expect((await POST(new Request('http://localhost', { method: 'POST', body: '{' }))).status).toBe(400);

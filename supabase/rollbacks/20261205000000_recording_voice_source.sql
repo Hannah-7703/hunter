@@ -1,0 +1,4 @@
+-- Compatibility rollback: keep both signatures and all existing data.
+-- First disable recording UI and reconcile pending voice drafts before rolling back the app.
+-- Do not drop this overload or overwrite source flags: old text clients use the false wrapper.
+-- There is intentionally no destructive database rollback for this additive contract.

@@ -18,10 +18,17 @@ describe('Phase 3 submission and organized result contract', () => {
   it.each(['复盘', '用户反馈', '嗯，我想复盘'])('keeps short or substantive input for AI judgment', content => {
     expect(parseSubmitNote({ operationId, content }).content).toBe(content);
   });
-  it('rejects spoofed user identity, voice submissions, and unstable operation ids', () => {
+  it('rejects spoofed user identity, invalid voice sources, and unstable operation ids', () => {
     expect(() => parseSubmitNote({ operationId, content: '文字', userId: 'another' })).toThrow();
-    expect(() => parseSubmitNote({ operationId, content: '文字', fromVoice: true })).toThrow();
+    expect(() => parseSubmitNote({ operationId, content: '文字', fromVoice: 'true' })).toThrow();
     expect(() => parseSubmitNote({ operationId: 'random', content: '文字' })).toThrow();
+  });
+  it.each([true, false])('accepts boolean voice source %s and preserves exact content', fromVoice => {
+    expect(parseSubmitNote({ operationId, content: '  语音原稿\n', fromVoice }))
+      .toEqual({ operationId, content: '  语音原稿\n', fromVoice });
+  });
+  it.each([null, 1, 0, {}, []])('rejects non-boolean source %j', fromVoice => {
+    expect(() => parseSubmitNote({ operationId, content: '原稿', fromVoice })).toThrow();
   });
   it('allows exactly one point and derives stable point ids independently of model ids', () => {
     const result = parseOrganizedResult(validResult, operationId);

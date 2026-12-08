@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>录音 G0 · Windows Edge / Chrome</title>
+<style>
+  :root { font: 16px/1.7 system-ui,sans-serif; color: #252842; background: #f2f3fc; }
+  body { max-width: 900px; margin: 32px auto; padding: 0 24px 48px; }
+  section { padding: 20px; margin: 18px 0; border: 1px solid #d8dbef; border-radius: 16px; background: white; }
+  h1 { font-size: 25px; } h2 { font-size: 19px; margin-top: 0; }
+  button,select,input { font: inherit; padding: 9px; margin: 5px; }
+  button { cursor: pointer; } button:disabled { cursor: default; }
+  textarea { box-sizing: border-box; width: 100%; min-height: 100px; font: inherit; }
+  #events { white-space: pre-wrap; max-height: 220px; overflow: auto; }
+  #status { font-weight: 600; } label { display: block; }
+</style>
+<h1>录音 G0 能力验证</h1>
+<p>隔离测试页，仅朗读下方固定样本。录音暂存在此浏览器的测试 IndexedDB 中；不接笔记、AI 或应用数据库。浏览器识别服务可能联网。本工具不能自动证明 G0 通过。</p>
+<section>
+  <h2>1 · 测试环境</h2>
+  <label>网络 <select id="network"><option value="proxy">代理网络</option><option value="direct">大陆普通直连</option><option value="other">其他网络</option></select></label>
+  <label>浏览器完整版本（从 edge://version 或 chrome://version 核对）<input id="version" placeholder="请手动填写完整版本"></label>
+  <p id="capabilities"></p>
+  <label>识别结果模式（新录音或重试开始时生效）<select id="result-mode"><option value="final-only">仅最终结果（本轮推荐）</option><option value="interim">临时与最终结果（原模式对照）</option></select></label>
+  <p>固定样本：今天用 ChatGPT 做 PRD，把 API timeout 调到 30 seconds，周五 review。录音验证口令：蓝鲸七十三号。</p>
+</section>
+<section>
+  <h2>2 · 实时识别与分段录音</h2>
+  <label>实时识别音源<select id="live-input"><option value="shared-16000-mono">共享采集流 → 16kHz 单声道（本轮推荐）</option><option value="default-microphone">独立默认麦克风（原路径对照）</option></select></label>
+  <p>共享路径只转换送给识别器的分支，原始录音仍直接使用麦克风采集流。点击继续后可立即说固定首句，以检查启动期间是否漏句；录音已开始不代表识别器已就绪。</p>
+  <p>点击开始并授权，朗读样本，暂停 20 秒，再继续说一句后完成。断网恢复测试请另做一轮。刷新后可恢复已完成段；正在录制的段可能损坏。</p>
+  <button id="start">开始 / 继续录音</button><button id="pause" disabled>暂停</button><button id="finish" disabled>完成</button><button id="cancel" disabled>取消开启 / 重试</button>
+  <p id="status" role="status" aria-live="polite">正在读取测试缓存…</p>
+  <p id="duration"></p>
+  <label>实时识别结果（只读）<textarea id="live" readonly></textarea></label>
+</section>
+<section>
+  <h2>3 · 停止麦克风后，静音重试缓存</h2>
+  <p>完成后保持安静，点击重试。工具仅将解码音频送入 MediaStream 轨道，不连接扬声器。必须人工检查口令和尾句是否完整；仅未抛异常不算成功。</p>
+  <label>缓存重试音轨格式
+    <select id="retry-format">
+      <option value="48000-stereo">原格式：48kHz／双声道</option>
+      <option value="16000-mono" selected>对照格式：16kHz／单声道</option>
+    </select>
+  </label>
+  <label>缓存识别窗口<select id="retry-window"><option value="20">每 20 秒新建识别轮次（本轮推荐）</option><option value="600">整段（原路径对照）</option></select></label>
+  <p>20 秒窗口按时间连续切分，不重叠、不自动删重；可能在词句中间切开，必须核对边界。仅最终结果模式会等浏览器确认后才显示文字；两种模式都不能保证识别完整。</p>
+  <p>保持同一缓存与网络，分别选择两种格式重试并导出记录。格式转换只用于本轮重试，不修改原缓存；实际输出参数以日志为准。</p>
+  <button id="retry" disabled>从缓存音频重试识别</button>
+  <label>重试候选（不会覆盖上方原稿）<textarea id="candidate" readonly></textarea></label>
+  <label><input type="checkbox" id="verified" disabled>我确认麦克风已停止、房间静音、扬声器无声，首尾句及各窗口边界均无漏句或重复</label>
+  <button id="export">导出脱敏检查记录</button><button id="clear">清除本工具测试缓存</button>
+</section>
+<section><h2>事件（不包含原文或音频）</h2><pre id="events"></pre></section>
+<script type="module" src="/probe.js"></script>
+</html>

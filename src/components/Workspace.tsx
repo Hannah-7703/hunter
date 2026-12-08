@@ -1,9 +1,19 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { DesktopAuth } from '@/components/DesktopAuth';
 import { NoteEditor } from '@/components/NoteEditor';
-import { DesktopCanvasViewport } from '@/components/DesktopCanvasViewport';
+import { DesktopCanvasViewport, type LocationRequest } from '@/components/DesktopCanvasViewport';
 import { ThemeTitleEditor } from '@/components/ThemeTitleEditor';
+import { ThemeListEntry } from '@/components/ThemeListEntry';
+import { NoteExport } from '@/components/NoteExport';
+import { CompletionToast } from '@/components/CompletionToast';
+import { RecordingCapture } from '@/components/RecordingCapture';
+import { clearAcceptedRecording } from '@/lib/recording/recordingStorage';
+import { COMPLETION_NOTICE_DURATION_MS, completionNotifications, nodeMoveNotice, type CompletionNotice } from '@/shared/completionNotice';
+import { themeMarkdown } from '@/lib/noteExport';
+import { nodeExpectation, orderedContextNodes, type LocationTarget, type NodePosition, type NodeMoveSource } from '@/shared/nodeEditing';
+import type { SavedTheme, ThemeEdit } from '@/shared/themeEditing';
 import { clearAcceptedDraft, restoreDraft, restorePendingDrafts, storeDraft, type LocalDraft } from '@/lib/draftStorage';
 import { loadWorkspace, shouldAdvanceOperation, workspaceRequest, WorkspaceApiError, type WorkspaceData } from '@/lib/workspaceClient';
 import { MAX_INPUT_LENGTH, parseSubmitNote, type NoteOperationStatus } from '@/shared/noteOperation';
@@ -17,7 +27,6 @@ type Panel = { kind: 'records' } | ContextPanel | { kind: 'notes'; noteId: strin
 type Submission = { id: string; text: string; landed: boolean; noteId?: string; invalid?: boolean; issue?: string };
 const inputValidationMessage = '请补充可分析的内容，不能只输入空白、符号或语气词。';
 const invalidResultTitle = '未提炼出有效内容';
-const previewCloseDelayMs = 1000;
 const scatterPreviewDelayMs = 300;
 const externalNoteReferences = [
   /(?:这|本)[篇条](?:笔记|记录)|(?:这|本)次记录的内容/,
@@ -66,7 +75,24 @@ function UserWorkspace({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [completionNotices, setCompletionNotices] = useState<string[]>([]);
+  const [completionNotices, setCompletionNotices] = useState<CompletionNotice[]>([]);
+  const [locationRequest, setLocationRequest] = useState<LocationRequest | null>(null);
+  const locationCycle = useRef(0);
+  const [nodeToDelete, setNodeToDelete] = useState<{ node: MindNode; requestId: string } | null>(null);
+  const nodeDeleteDialog = useRef<HTMLDialogElement>(null);
+  const [nodeSaving, setNodeSaving] = useState(false);
+  const [nodeIssue, setNodeIssue] = useState('');
+  const rowDrag = useRef<{ id: string; themeId: string | null; scope: 'main' | 'preview'; pointerId: number; startX: number; startY: number; x: number; y: number; offsetX: number; offsetY: number; width: number; height: number; moved: boolean; index: number; drawer: HTMLElement } | null>(null);
+  const [rowFloat, setRowFloat] = useState<{ id: string; scope: 'main' | 'preview'; left: number; top: number; width: number; height: number } | null>(null);
+  const floatingRowId = rowFloat?.id;
+  const floatingRowScope = rowFloat?.scope;
+  const [rowDropIndex, setRowDropIndex] = useState<number | null>(null);
+  const rowAutoScroll = useRef<number | null>(null);
+  const previousRowRects = useRef(new Map<string, DOMRect>());
+  const [orderingNodes, setOrderingNodes] = useState(false);
+  const deletedNodes = useRef(new Set<string>());
+  const pendingMoves = useRef(new Map<string, MindNode>());
+  const pendingOrders = useRef(new Map<string, number>());
   const [retryIssue, setRetryIssue] = useState<{ id: string; message: string } | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [tab, setTab] = useState<Tab>('记录');
@@ -83,6 +109,7 @@ function UserWorkspace({ userId }: { userId: string }) {
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const deletedNotes = useRef(new Set<string>());
   const [typing, setTyping] = useState(false);
+  const [recordingOpen, setRecordingOpen] = useState(false);
   const typingRef = useRef(false);
   const [draft, setDraftState] = useState<LocalDraft | null>(null);
   const draftRef = useRef<LocalDraft | null>(null);
@@ -95,7 +122,7 @@ function UserWorkspace({ userId }: { userId: string }) {
   const announcedClusters = useRef(new Set<string>());
   const inFlight = useRef(new Set<string>());
   const epoch = useRef(0);
-  const refreshing = useRef<{ epoch: number; promise: Promise<WorkspaceData | null>; themeTitles: Map<string, ThemeTitle> } | null>(null);
+  const refreshing = useRef<{ epoch: number; promise: Promise<WorkspaceData | null>; themeTitles: Map<string, ThemeTitle & { semanticSummary?: string }>; movedNodes: Map<string, MindNode> } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recordsScroll = useRef(0);
   const drawer = useRef<HTMLElement>(null);
@@ -120,6 +147,12 @@ function UserWorkspace({ userId }: { userId: string }) {
     setHoveredNode(null);
   }, [cancelPreviewClose]);
   const openPanel = useCallback((next: Panel) => { clearHover(); setRetryIssue(null); setPanel(next); }, [clearHover]);
+  const stopLocation = useCallback(() => { setLocationRequest(null); setPreviewThemeId(null); setPreviewScatter(false); clearHover(); }, [clearHover]);
+  function locate(targets: LocationTarget[], pulse = false, preserveHover = false) {
+    if (!preserveHover) clearHover();
+    setPreviewThemeId(null); setPreviewScatter(false);
+    setLocationRequest({ targets, pulse, cycle: ++locationCycle.current });
+  }
   const updateSubmission = useCallback((id: string, changes: Partial<Submission>) => {
     setSubmission(current => current?.id === id ? { ...current, ...changes } : current);
   }, []);
@@ -137,10 +170,16 @@ function UserWorkspace({ userId }: { userId: string }) {
   const refresh = useCallback((): Promise<WorkspaceData | null> => {
     const generation = epoch.current;
     if (refreshing.current?.epoch === generation) return refreshing.current.promise;
-    const themeTitles = new Map<string, ThemeTitle>();
+    const themeTitles = new Map<string, ThemeTitle & { semanticSummary?: string }>();
+    const movedNodes = new Map<string, MindNode>();
     const promise = loadWorkspace(controller.current?.signal, userId).then(loaded => {
       if (generation !== epoch.current) return null;
       if (themeTitles.size) loaded.themes = loaded.themes.map(theme => ({ ...theme, ...themeTitles.get(theme.id) }));
+      loaded.nodes = loaded.nodes.filter(node => !deletedNodes.current.has(node.id)).map(node => {
+        const value = pendingMoves.current.get(node.id) ?? movedNodes.get(node.id) ?? node;
+        const order = pendingOrders.current.get(node.id);
+        return order === undefined ? value : { ...value, listOrder: order };
+      });
       const value = visibleWorkspace(loaded, deletedNotes.current);
       setData(value); setError('');
       return value;
@@ -153,7 +192,7 @@ function UserWorkspace({ userId }: { userId: string }) {
       if (refreshing.current?.epoch === generation) refreshing.current = null;
       if (generation === epoch.current) setLoading(false);
     });
-    refreshing.current = { epoch: generation, promise, themeTitles };
+    refreshing.current = { epoch: generation, promise, themeTitles, movedNodes };
     return promise;
   }, [checkSession, userId]);
 
@@ -174,16 +213,13 @@ function UserWorkspace({ userId }: { userId: string }) {
       const noteNodes = latest?.nodes.filter(node => node.noteId === updated.noteId) ?? [];
       if (saved && noteNodes.length) {
         const previousThemed = announcedNodes.current.get(operation.operationId);
-        const first = previousThemed === undefined;
-        const classified = updated.stage === 'completed' && updated.clusterOutcome === 'grouped'
-          && noteNodes.some(node => node.themeId !== null && !previousThemed?.has(node.id))
-          && !announcedClusters.current.has(operation.operationId);
-        if (foreground.current === operation.operationId && (first || classified)) {
-          if (first) announcedNodes.current.set(operation.operationId, new Set(noteNodes.filter(node => node.themeId !== null).map(node => node.id)));
-          if (classified) announcedClusters.current.add(operation.operationId);
+        const notices = completionNotifications(updated, noteNodes, previousThemed, announcedClusters.current.has(operation.operationId), foreground.current);
+        if (notices.length) {
+          if (notices.some(notice => notice.kind === 'added')) announcedNodes.current.set(operation.operationId, new Set(noteNodes.filter(node => node.themeId !== null).map(node => node.id)));
+          if (notices.some(notice => notice.kind === 'classified')) announcedClusters.current.add(operation.operationId);
           requestAnimationFrame(() => requestAnimationFrame(() => {
             if (generation === epoch.current && foreground.current === operation.operationId) {
-              setCompletionNotices(current => [...current, first ? '笔记已整理，节点已加入脑图' : '新创建的节点已完成分类']);
+              setCompletionNotices(current => [...current, ...notices]);
             }
           }));
         }
@@ -206,13 +242,16 @@ function UserWorkspace({ userId }: { userId: string }) {
     inFlight.current.add(key);
     try {
       const operation = await workspaceRequest<NoteOperationStatus>('/api/operations', {
-        method: 'POST', body: JSON.stringify(parseSubmitNote({ operationId: value.operationId, content: value.text })),
+        method: 'POST', body: JSON.stringify(parseSubmitNote({ operationId: value.operationId, content: value.text, fromVoice: value.fromVoice ?? false })),
         signal: controller.current?.signal, headers: { 'X-Workspace-User': userId },
       });
       if (generation !== epoch.current) return;
       accepted.current.add(value.operationId);
       let cleared = false;
-      try { cleared = clearAcceptedDraft(localStorage, userId, value.operationId); } catch { /* Acceptance is already confirmed. */ }
+      try {
+        if (value.fromVoice) await clearAcceptedRecording(userId, value.operationId, operation.noteId);
+        cleared = clearAcceptedDraft(localStorage, userId, value.operationId);
+      } catch { /* Acceptance is already confirmed; preserve remaining receipt for cleanup. */ }
       updateSubmission(value.operationId, { noteId: operation.noteId, invalid: operation.stage === 'invalid',
         issue: cleared ? undefined : '原始输入已保存，本机副本未能清理。' });
       if (draftRef.current?.operationId === value.operationId) {
@@ -224,7 +263,10 @@ function UserWorkspace({ userId }: { userId: string }) {
       if (generation === epoch.current) {
         if (failure instanceof WorkspaceApiError && failure.code === 'OPERATION_DELETED') {
           accepted.current.add(value.operationId);
-          try { clearAcceptedDraft(localStorage, userId, value.operationId); } catch { /* Server rejects replay. */ }
+          try {
+            if (value.fromVoice) await clearAcceptedRecording(userId, value.operationId, 'deleted');
+            clearAcceptedDraft(localStorage, userId, value.operationId);
+          } catch { /* Server rejects replay. */ }
           if (draftRef.current?.operationId === value.operationId) { updateDraft(newDraft()); showTyping(false); }
           if (foreground.current === value.operationId) { foreground.current = null; setSubmission(null); }
           setNotice('这篇笔记已永久删除');
@@ -238,17 +280,24 @@ function UserWorkspace({ userId }: { userId: string }) {
   }, [advance, refresh, userId, checkSession, updateSubmission]);
 
   useEffect(() => {
-    const generation = ++epoch.current;
-    controller.current = new AbortController();
-    try {
-      const restored = restoreDraft(localStorage, userId);
-      updateDraft(restored ?? newDraft());
-      if (restored && !restored.submitted && restored.text) showTyping(true);
-    } catch { updateDraft(newDraft()); setNotice('本机草稿读取失败，请保留浏览器数据'); }
+    const lifecycle = epoch;
+    const generation = ++lifecycle.current;
+    const requestController = new AbortController();
+    controller.current = requestController;
+    let active = true;
+    // Restore external browser storage after effect setup, and discard obsolete account generations.
+    queueMicrotask(() => {
+      if (!active || generation !== lifecycle.current) return;
+      try {
+        const restored = restoreDraft(localStorage, userId);
+        updateDraft(restored ?? newDraft());
+        if (restored && !restored.submitted && restored.text) showTyping(true);
+      } catch { updateDraft(newDraft()); setNotice('本机草稿读取失败，请保留浏览器数据'); }
+    });
     const tick = async () => {
       if (document.visibilityState === 'hidden') return;
       try {
-        const identity = await workspaceRequest<{ authenticated: boolean; userId: string | null }>('/api/auth/me', { signal: controller.current?.signal });
+        const identity = await workspaceRequest<{ authenticated: boolean; userId: string | null }>('/api/auth/me', { signal: requestController.signal });
         if (generation !== epoch.current) return;
         if (!identity.authenticated || identity.userId !== userId) { window.dispatchEvent(new Event('aha-session-invalid')); return; }
       } catch (failure) { if (generation === epoch.current) { checkSession(failure); setError('连接失败，请检查网络后重试'); setLoading(false); } return; }
@@ -262,7 +311,8 @@ function UserWorkspace({ userId }: { userId: string }) {
     const timer = window.setInterval(() => void tick(), 5000);
     window.addEventListener('online', tick); document.addEventListener('visibilitychange', tick);
     return () => {
-      epoch.current++; controller.current?.abort(); foreground.current = null;
+      active = false; requestController.abort();
+      if (lifecycle.current === generation) { lifecycle.current = generation + 1; foreground.current = null; }
       window.clearInterval(timer); window.removeEventListener('online', tick); document.removeEventListener('visibilitychange', tick);
       cancelPreviewClose();
     };
@@ -284,7 +334,7 @@ function UserWorkspace({ userId }: { userId: string }) {
   const completionNotice = !moving && !showWaitingNotes && !notice ? completionNotices[0] : undefined;
   useEffect(() => {
     if (!completionNotice) return;
-    const timer = window.setTimeout(() => setCompletionNotices(current => current.slice(1)), 3000);
+    const timer = window.setTimeout(() => setCompletionNotices(current => current.slice(1)), COMPLETION_NOTICE_DURATION_MS);
     return () => window.clearTimeout(timer);
   }, [completionNotice]);
   useLayoutEffect(() => {
@@ -323,12 +373,12 @@ function UserWorkspace({ userId }: { userId: string }) {
     else drawer.current.scrollTop = 0;
   }, [panelKind, openedNoteId, panel]);
   const closePresentation = useCallback(() => {
-    foreground.current = null; setSubmission(null); setCompletionNotices([]); typingRef.current = false; setTyping(false); openPanel(null);
-  }, [openPanel]);
+    foreground.current = null; setSubmission(null); setCompletionNotices([]); typingRef.current = false; setTyping(false); stopLocation(); openPanel(null);
+  }, [openPanel, stopLocation]);
   useEffect(() => {
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !deleteDialog.current?.open) closePresentation(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !recordingOpen && !deleteDialog.current?.open && !nodeDeleteDialog.current?.open) closePresentation(); };
     window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape);
-  }, [closePresentation]);
+  }, [closePresentation, recordingOpen]);
   function startTyping() {
     closePresentation();
     setNotice(''); setInputIssue('');
@@ -336,8 +386,8 @@ function UserWorkspace({ userId }: { userId: string }) {
     showTyping(true);
   }
   function hoverNode(node: MindNode) {
-    if (typingRef.current || moving || showWaitingNotes || deleteNoteId) return;
-    if (drawer.current?.querySelector('.theme-title-edit')) return;
+    if (recordingOpen || typingRef.current || moving || showWaitingNotes || deleteNoteId) return;
+    if (drawer.current?.querySelector('.theme-title-edit,.theme-entry--editing') || nodeSaving || nodeToDelete || locationRequest) return;
     if (drawer.current?.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement) return;
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed && drawer.current?.contains(selection.anchorNode)) return;
@@ -347,7 +397,7 @@ function UserWorkspace({ userId }: { userId: string }) {
   }
   function schedulePreviewClose() {
     cancelPreviewClose();
-    closeTimer.current = setTimeout(clearHover, previewCloseDelayMs);
+    clearHover();
   }
   function leaveNode() {
     if (!pointerNode.current) return;
@@ -356,10 +406,34 @@ function UserWorkspace({ userId }: { userId: string }) {
     scrollFrame.current = null;
     const container = previewDrawer.current;
     if (container) container.scrollTo({ top: container.scrollTop, behavior: 'instant' });
-    schedulePreviewClose();
+    // Pointer movement below protects the route into the preview without a timer.
   }
   const active = hoveredNode ? data.nodes.find(node => node.id === hoveredNode.id) : undefined;
   const activeNodeId = active?.id;
+  useEffect(() => {
+    if (!activeNodeId) return;
+    const move = (event: PointerEvent) => {
+      if (rowDrag.current?.moved) return;
+      if (nodeSaving || nodeToDelete) { clearHover(); return; }
+      const ball = document.querySelector<HTMLElement>(`.canvas-node[data-node-id="${CSS.escape(activeNodeId)}"]`);
+      const panel = previewDrawer.current;
+      if (!ball || !panel) { clearHover(); return; }
+      const a = ball.getBoundingClientRect(), b = panel.getBoundingClientRect();
+      const x = event.clientX, y = event.clientY;
+      if ((x >= a.left && x <= a.right && y >= a.top && y <= a.bottom)
+        || (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)) return;
+      const otherBall = event.target instanceof Element ? event.target.closest('.canvas-node') : null;
+      if (otherBall && otherBall !== ball) return;
+      const startX = Math.min(a.right, b.left), endX = b.left;
+      const t = endX > startX ? (x - startX) / (endX - startX) : -1;
+      const top = a.top + (b.top - a.top) * t, bottom = a.bottom + (b.bottom - a.bottom) * t;
+      if (!(t >= 0 && t <= 1 && y >= top && y <= bottom)) clearHover();
+    };
+    const exit = () => { if (!rowDrag.current?.moved) clearHover(); };
+    document.addEventListener('pointermove', move);
+    document.documentElement.addEventListener('pointerleave', exit);
+    return () => { document.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', exit); };
+  }, [activeNodeId, clearHover, nodeSaving, nodeToDelete]);
   useLayoutEffect(() => {
     const container = previewDrawer.current;
     if (!container || !activeNodeId || pointerNode.current !== activeNodeId) return;
@@ -407,9 +481,16 @@ function UserWorkspace({ userId }: { userId: string }) {
     openPanel({ kind: 'notes', noteId: value.id, fromRecords: true });
   }
   function backFromNotes() {
-    if (shownPanel?.kind === 'notes' && shownPanel.returnTo) openPanel(shownPanel.returnTo);
-    else if (shownPanel?.kind === 'notes' && shownPanel.fromRecords) openPanel({ kind: 'records' });
-    else closePresentation();
+    const origin = shownPanel?.kind === 'notes' ? shownPanel.returnTo : undefined;
+    const fromRecords = shownPanel?.kind === 'notes' && shownPanel.fromRecords;
+    foreground.current = null; setSubmission(null); stopLocation();
+    if (origin) {
+      openPanel(origin);
+      return;
+    }
+    // Submitted notes (including the waiting page) return to the record library.
+    if (!fromRecords) { setTab('记录'); recordsScroll.current = 0; }
+    openPanel({ kind: 'records' });
   }
   useEffect(() => {
     const dialog = deleteDialog.current;
@@ -481,15 +562,194 @@ function UserWorkspace({ userId }: { userId: string }) {
       throw failure;
     }
   }, [userId, checkSession, refresh]);
+  async function saveTheme(id: string, edit: ThemeEdit) {
+    const generation = epoch.current;
+    try {
+      const saved = await workspaceRequest<SavedTheme>(`/api/themes/${encodeURIComponent(id)}`, {
+        method: 'PATCH', headers: { 'X-Workspace-User': userId }, body: JSON.stringify(edit), signal: controller.current?.signal,
+      });
+      if (generation === epoch.current) {
+        refreshing.current?.themeTitles.set(id, saved);
+        setData(current => ({ ...current, themes: current.themes.map(theme => theme.id === id ? { ...theme, ...saved } : theme) }));
+      }
+      return saved;
+    } catch (failure) { if (generation === epoch.current) checkSession(failure); throw failure; }
+  }
+  async function moveCanvasNode(node: MindNode, position: NodePosition, source: NodeMoveSource) {
+    const generation = epoch.current;
+    const optimistic = { ...node, ...position };
+    pendingMoves.current.set(node.id, optimistic); setNodeSaving(true); setNotice('');
+    setData(current => ({ ...current, nodes: current.nodes.map(value => value.id === node.id ? optimistic : value) }));
+    try {
+      const saved = await workspaceRequest<{ node: { updated_at: string; node_version: number; list_order: number } }>(`/api/nodes/${encodeURIComponent(node.id)}`, {
+        method: 'PATCH', headers: { 'X-Workspace-User': userId }, body: JSON.stringify({ ...position, expected: nodeExpectation(node) }), signal: controller.current?.signal,
+      });
+      if (generation !== epoch.current) return false;
+      const updated = { ...optimistic, updatedAt: saved.node.updated_at, version: String(saved.node.node_version), listOrder: Number(saved.node.list_order) };
+      refreshing.current?.movedNodes.set(node.id, updated);
+      setData(current => ({ ...current, nodes: current.nodes.map(value => value.id === node.id ? updated : value) }));
+      const targetTitle = data.themes.find(theme => theme.id === position.themeId)?.title;
+      const message = nodeMoveNotice(node.themeId, position.themeId, source, targetTitle);
+      if (message) setNotice(message);
+      return true;
+    } catch (failure) {
+      if (generation !== epoch.current) return false;
+      checkSession(failure);
+      setData(current => ({ ...current, nodes: current.nodes.map(value => value.id === node.id ? node : value) }));
+      setNotice(failure instanceof WorkspaceApiError && failure.status === 409 ? '节点已在别处更新，正在载入最新位置' : '节点位置未保存，已恢复原位置，请重试');
+      return false;
+    } finally {
+      pendingMoves.current.delete(node.id);
+      if (generation === epoch.current) { setNodeSaving(false); void refresh(); }
+    }
+  }
+  function requestNodeDelete(node: MindNode) { stopLocation(); setNodeIssue(''); setNodeToDelete({ node, requestId: crypto.randomUUID() }); }
+  useEffect(() => {
+    const dialog = nodeDeleteDialog.current;
+    if (nodeToDelete && dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, [nodeToDelete]);
+  async function deleteCanvasNode() {
+    if (!nodeToDelete || nodeSaving) return;
+    const generation = epoch.current, { node, requestId } = nodeToDelete;
+    setNodeSaving(true); setNodeIssue('');
+    try {
+      await workspaceRequest(`/api/nodes/${encodeURIComponent(node.id)}`, { method: 'DELETE', headers: { 'X-Workspace-User': userId },
+        body: JSON.stringify({ expected: nodeExpectation(node), requestId }), signal: controller.current?.signal });
+      if (generation !== epoch.current) return;
+      deletedNodes.current.add(node.id);
+      setData(current => { const nodes = current.nodes.filter(value => value.id !== node.id); return { ...current, nodes, themes: current.themes.filter(theme => nodes.some(value => value.themeId === theme.id)) }; });
+      setNodeToDelete(null); setNotice('节点已从脑图移除，笔记及核心观点已保留');
+      void refresh();
+    } catch (failure) {
+      if (generation !== epoch.current) return;
+      checkSession(failure);
+      if (failure instanceof WorkspaceApiError && failure.status === 404) { setNodeToDelete(null); void refresh(); }
+      else if (failure instanceof WorkspaceApiError && failure.status === 409) { setNodeIssue('节点已发生变化，请取消后重新确认。'); void refresh(); }
+      else setNodeIssue('删除未完成，节点已保留，请重试。');
+    } finally { if (generation === epoch.current) setNodeSaving(false); }
+  }
+  async function reorderContextNode(themeId: string | null, sourceId: string, targetIndex: number) {
+    if (orderingNodes) return;
+    const before = orderedContextNodes(data.nodes, themeId);
+    const expectedIds = before.map(node => node.id);
+    const orderedIds = expectedIds.filter(id => id !== sourceId);
+    orderedIds.splice(Math.max(0, Math.min(targetIndex, orderedIds.length)), 0, sourceId);
+    if (orderedIds.every((id, index) => id === expectedIds[index])) return;
+    const generation = epoch.current;
+    const positions = new Map(orderedIds.map((id, index) => [id, index + 1]));
+    setOrderingNodes(true);
+    positions.forEach((order, id) => pendingOrders.current.set(id, order));
+    setData(current => ({ ...current, nodes: current.nodes.map(node => positions.has(node.id) ? { ...node, listOrder: positions.get(node.id)! } : node) }));
+    try {
+      await workspaceRequest('/api/node-order', { method: 'PATCH', headers: { 'X-Workspace-User': userId },
+        body: JSON.stringify({ themeId, expectedIds, orderedIds }), signal: controller.current?.signal });
+      if (generation !== epoch.current) return;
+      await refreshing.current?.promise;
+      positions.forEach((_, id) => pendingOrders.current.delete(id));
+      void refresh();
+    } catch (failure) {
+      if (generation !== epoch.current) return;
+      positions.forEach((_, id) => pendingOrders.current.delete(id));
+      checkSession(failure);
+      setNotice(failure instanceof WorkspaceApiError && failure.status === 409 ? '节点顺序已变化，正在载入最新顺序' : '节点顺序未保存，请重试');
+      void refresh();
+    } finally { if (generation === epoch.current) setOrderingNodes(false); }
+  }
+  function updateRowDrop(drag: NonNullable<typeof rowDrag.current>) {
+    const list = drag.drawer.querySelector<HTMLElement>(`[data-row-list-scope="${drag.scope}"]`);
+    if (!list) return;
+    const rows = [...list.querySelectorAll<HTMLElement>('.context-row[data-node-id]')].filter(row => row.dataset.nodeId !== drag.id);
+    const index = rows.findIndex(row => drag.y < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2);
+    const next = index < 0 ? rows.length : index;
+    if (next === drag.index) return;
+    previousRowRects.current = new Map(rows.map(row => [row.dataset.nodeId!, row.getBoundingClientRect()]));
+    drag.index = next;
+    setRowDropIndex(next);
+  }
+  useLayoutEffect(() => {
+    if (!floatingRowId || rowDropIndex === null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const drawerElement = floatingRowScope === 'preview' ? previewDrawer.current : drawer.current;
+    drawerElement?.querySelectorAll<HTMLElement>('.context-row[data-node-id]').forEach(row => {
+      const before = previousRowRects.current.get(row.dataset.nodeId!);
+      if (!before) return;
+      const after = row.getBoundingClientRect();
+      const dy = before.top - after.top;
+      if (Math.abs(dy) > 1) row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 190, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+    previousRowRects.current.clear();
+  }, [rowDropIndex, floatingRowId, floatingRowScope]);
+  function scrollRows() {
+    const drag = rowDrag.current;
+    if (!drag || !drag.moved) { rowAutoScroll.current = null; return; }
+    const bounds = drag.drawer.getBoundingClientRect();
+    const edge = 72;
+    const speed = drag.x < bounds.left || drag.x > bounds.right ? 0
+      : drag.y < bounds.top + edge ? -Math.min(16, (bounds.top + edge - drag.y) / 4)
+      : drag.y > bounds.bottom - edge ? Math.min(16, (drag.y - bounds.bottom + edge) / 4) : 0;
+    if (speed) { drag.drawer.scrollTop += speed; updateRowDrop(drag); }
+    rowAutoScroll.current = requestAnimationFrame(scrollRows);
+  }
+  function moveRowPointer(event: React.PointerEvent<HTMLElement>) {
+    const drag = rowDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId || event.currentTarget !== drag.drawer) return;
+    drag.x = event.clientX; drag.y = event.clientY;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <= 6) return;
+    drag.moved = true;
+    if (rowDropIndex === null) setRowDropIndex(drag.index);
+    setRowFloat({ id: drag.id, scope: drag.scope, left: event.clientX - drag.offsetX, top: event.clientY - drag.offsetY, width: drag.width, height: drag.height });
+    updateRowDrop(drag);
+    if (rowAutoScroll.current === null) rowAutoScroll.current = requestAnimationFrame(scrollRows);
+    event.preventDefault();
+  }
+  function endRowPointer(event: React.PointerEvent<HTMLElement>) {
+    const drag = rowDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId || event.currentTarget !== drag.drawer) return;
+    rowDrag.current = null;
+    if (rowAutoScroll.current !== null) cancelAnimationFrame(rowAutoScroll.current);
+    rowAutoScroll.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (!drag.moved || event.type === 'pointercancel') { setRowFloat(null); setRowDropIndex(null); return; }
+    const slot = drag.drawer.querySelector<HTMLElement>('[data-row-placeholder]')?.getBoundingClientRect();
+    const floating = document.querySelector<HTMLElement>('.context-row--floating');
+    const finish = () => {
+      setRowFloat(null); setRowDropIndex(null);
+      if (drag.scope === 'preview') {
+        const bounds = drag.drawer.getBoundingClientRect();
+        if (drag.x < bounds.left || drag.x > bounds.right || drag.y < bounds.top || drag.y > bounds.bottom) clearHover();
+      }
+      void reorderContextNode(drag.themeId, drag.id, drag.index);
+    };
+    if (!slot || !floating || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+    floating.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${slot.left - (drag.x - drag.offsetX)}px,${slot.top - (drag.y - drag.offsetY)}px)` }], { duration: 170, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.then(finish, finish);
+  }
   function contextContent(themeId: string | null, selected?: string) {
     const theme = data.themes.find(value => value.id === themeId);
-    const nodes = data.nodes.filter(value => value.themeId === themeId);
+    const nodes = orderedContextNodes(data.nodes, themeId);
+    const scope = selected ? 'preview' : 'main';
+    const draggingHere = rowFloat?.scope === scope && nodes.some(node => node.id === rowFloat.id);
+    const listed: (MindNode | null)[] = draggingHere ? nodes.filter(node => node.id !== rowFloat.id) : [...nodes];
+    if (draggingHere) listed.splice(Math.min(rowDropIndex ?? 0, listed.length), 0, null);
     return <section className="context-drawer">
       {!selected && <button className="context-back" type="button" aria-label="返回主题列表" onClick={() => { setTab('主题'); openPanel({ kind: 'records' }); }}>‹</button>}
-      {theme && !selected ? <ThemeTitleEditor key={theme.id} theme={theme} onRename={saveThemeTitle} />
-        : <h1 className="context-title">{theme?.title ?? '尚未归类'}</h1>}
-      <div className="context-list">{nodes.length === 0 && <p>{themeId === null ? '暂无未归类节点' : '暂无节点'}</p>}
-        {nodes.map(value => <article className={`context-row note-readonly${value.id === selected ? ' context-row--active' : ''}`} data-node-id={value.id} key={value.id}>
+      <div className="context-title-row">{theme && !selected ? <ThemeTitleEditor key={theme.id} theme={theme} onRename={saveThemeTitle} />
+        : <h1 className="context-title">{theme?.title ?? (themeId === null ? '尚未归类' : '主题')}</h1>}
+        <NoteExport available title={theme?.title ?? (themeId === null ? '尚未归类' : '主题')} getMarkdown={() => themeMarkdown(theme?.title ?? (themeId === null ? '尚未归类' : '主题'),
+          nodes.map(node => ({ label: node.label, detail: node.detail,
+            source: externalNoteReferences.some(pattern => pattern.test(node.detail)) && data.notes.some(note => note.id === node.noteId) ? '来源' : undefined })), themeId === null ? '暂无未归类节点' : '暂无节点')} /></div>
+      <div className="context-list" data-row-list-scope={scope} aria-busy={orderingNodes}>{nodes.length === 0 && <p>{themeId === null ? '暂无未归类节点' : '暂无节点'}</p>}
+        {listed.map(value => value === null ? <div className="context-row-placeholder" data-row-placeholder key="placeholder" style={{ height: rowFloat?.height }} aria-hidden="true" /> : <article className={`context-row note-readonly${value.id === selected ? ' context-row--active' : ''}`} data-node-id={value.id} key={value.id} tabIndex={0}
+          onPointerDown={event => { if (orderingNodes || rowFloat || event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+            const targetDrawer = selected ? previewDrawer.current : drawer.current;
+            if (!targetDrawer) return;
+            event.preventDefault();
+            setLocationRequest(null);
+            const rect = event.currentTarget.getBoundingClientRect();
+            rowDrag.current = { id: value.id, themeId, scope, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, width: rect.width, height: rect.height, moved: false, index: nodes.findIndex(node => node.id === value.id), drawer: targetDrawer };
+            targetDrawer.setPointerCapture(event.pointerId); }}
+          onPointerEnter={event => { if (event.pointerType === 'mouse' && !rowDrag.current) locate([{ kind: 'node', id: value.id }], true, !!selected); }}
+          onPointerLeave={() => setLocationRequest(null)}
+          onFocus={() => { if (!rowDrag.current) locate([{ kind: 'node', id: value.id }], true, !!selected); }} onBlur={() => setLocationRequest(null)}>
           <strong>{value.label}</strong><p>{value.detail}</p>
           {externalNoteReferences.some(pattern => pattern.test(value.detail)) && data.notes.some(note => note.id === value.noteId) &&
             <button className="context-source" type="button" aria-label={`查看「${value.label}」的来源笔记`} onClick={() => {
@@ -509,16 +769,27 @@ function UserWorkspace({ userId }: { userId: string }) {
   }
   const drawerOpen = !!shownPanel || pendingPanel;
   const scatterCount = data.nodes.filter(node => node.themeId === null).length;
+  const floatingNode = rowFloat ? data.nodes.find(node => node.id === rowFloat.id) : null;
   return <main className="desktop-workspace">
     <DesktopCanvasViewport themes={data.themes} nodes={data.nodes} ready={!loading && !error} activeNodeId={active?.id ?? null} previewThemeId={previewThemeId} previewScatter={previewScatter} previewCycle={previewCycle} drawerWidth={drawerOpen || active ? drawerWidth : 0} onNodeHover={hoverNode} onNodeLeave={leaveNode}
-      onOpenTyping={startTyping} onOpenRecording={() => setNotice('录音与转写将在文字链路完成后的下一阶段接入')}
+      locationRequest={locationRequest} editingBlocked={recordingOpen || typing || moving || showWaitingNotes || !!deleteNoteId || !!nodeToDelete || nodeSaving} onMoveNode={moveCanvasNode} onDeleteNode={requestNodeDelete} onInteraction={stopLocation} onNotice={setNotice}
+      onOpenTyping={() => { if (!recordingOpen) startTyping(); }} onOpenRecording={() => {
+        if (recordingOpen) return;
+        clearHover(); setPreviewThemeId(null); setPreviewScatter(false); showTyping(false); setRecordingOpen(true);
+      }}
       onOpenRecords={() => { closePresentation(); openPanel({ kind: 'records' }); }} />
     {loading && !error && <div className="glass-status-pill" role="status">正在加载工作台…</div>}
     {!loading && (error || (!data.nodes.length && !typing && !drawerOpen && !moving && !active)) && <section className="workspace-status" role="status">
       <p>{error || '画布还没有节点，写下第一篇记录吧'}</p>{error && <button className="organize" onClick={() => void refresh()}>重试读取</button>}
     </section>}
-    {(notice || completionNotice) && <div className="workspace-notice" role="status"><span>{notice || completionNotice}</span></div>}
+    <CompletionToast message={notice} completion={completionNotice} />
+    {recordingOpen && <div className="recording-scrim" aria-hidden="true" />}
+    {recordingOpen && <RecordingCapture userId={userId} onClose={() => setRecordingOpen(false)} onSubmit={(value, rect) => {
+      startRect.current = rect; setRecordingOpen(false); foreground.current = value.operationId; setNotice('');
+      setSubmission({ id: value.operationId, text: value.text, landed: false }); void accept(value);
+    }} />}
     <aside ref={drawer} className={`right-drawer${drawerOpen ? ' right-drawer--open' : ''}${panelKind === 'notes' || pendingPanel ? ' right-drawer--notes' : ''}${active ? ' right-drawer--covered' : ''}${waiting ? ' right-drawer--landed' : ''}`} aria-hidden={!drawerOpen || !!active} inert={!drawerOpen || !!active}
+      onPointerMove={moveRowPointer} onPointerUp={endRowPointer} onPointerCancel={endRowPointer}
       onScroll={event => { if (panelKind === 'records') recordsScroll.current = event.currentTarget.scrollTop; }}>
       {drawerOpen && <button className="drawer-close" onClick={closePresentation} aria-label="关闭抽屉">×</button>}
       {shownPanel?.kind === 'context' && contextContent(shownPanel.themeId)}
@@ -533,7 +804,9 @@ function UserWorkspace({ userId }: { userId: string }) {
             </div>)}
           </div>
         </>}
-        {tab === '主题' && <div className="theme-list">{data.themes.map(value => <button type="button" className="theme-entry" key={value.id} onPointerEnter={() => { setPreviewThemeId(value.id); setPreviewCycle(cycle => cycle + 1); }} onPointerLeave={() => setPreviewThemeId(null)} onFocus={() => { setPreviewThemeId(value.id); setPreviewCycle(cycle => cycle + 1); }} onBlur={() => setPreviewThemeId(null)} onClick={() => showContext(value.id)}><strong>{value.title}</strong><span>{value.semanticSummary}</span></button>)}
+        {tab === '主题' && <div className="theme-list">{data.themes.map(value => <ThemeListEntry key={value.id} theme={value} onSave={saveTheme} onOpen={() => showContext(value.id)} onPreview={active => {
+          setLocationRequest(null); setPreviewScatter(false); setPreviewThemeId(active ? value.id : null); if (active) setPreviewCycle(cycle => cycle + 1);
+        }} />)}
           {scatterCount > 0 && <ScatterThemeEntry count={scatterCount} onPreview={showScatterPreview} onOpen={() => showContext(null)} />}
         </div>}
       </section>}
@@ -550,15 +823,29 @@ function UserWorkspace({ userId }: { userId: string }) {
         {noteOperation?.errorCode && <p className="note-task-status">{noteOperation.stage === 'nodes_saved' ? '节点已添加到图谱，AI 聚类暂未完成。' : '处理尚未完成，内容已保存'}{' '}<button className="note-action" type="button" disabled={retrying !== null} onClick={() => void retryTask(noteOperation)}>{retrying === noteOperation.operationId ? '正在重试…' : noteOperation.stage === 'nodes_saved' ? '再次尝试' : '继续处理'}</button></p>}
         {submission?.issue && !noteOperation?.errorCode && <p className="note-task-status" role="status">{submission.issue}</p>}
         {retryIssue && retryIssue.id === noteOperation?.operationId && <p className="note-task-status" role="status">{retryIssue.message}</p>}
-        <NoteEditor key={note.id} note={note} userId={userId} invalid={note.cleanedOriginal === null && note.title === invalidResultTitle} onSaved={() => { void refresh(); }} />
+        <NoteEditor key={note.id} note={note} userId={userId} invalid={note.cleanedOriginal === null && note.title === invalidResultTitle} onSaved={() => { void refresh(); }} onPointHover={id => {
+          const node = id ? data.nodes.find(node => node.noteId === note.id && node.sourceItemId === id) : null;
+          if (node) locate([{ kind: node.themeId ? 'theme' : 'node', id: node.themeId ?? node.id }]); else setLocationRequest(null);
+        }} />
       </section>}
     </aside>
     {active && <aside ref={previewDrawer} className="right-drawer right-drawer--open right-drawer--preview" aria-label="节点详情预览"
+      onPointerMove={moveRowPointer} onPointerUp={endRowPointer} onPointerCancel={endRowPointer}
       onPointerEnter={event => { if (event.pointerType === 'mouse') cancelPreviewClose(); }}
-      onPointerLeave={event => { if (event.pointerType === 'mouse') schedulePreviewClose(); }}>
+      onPointerLeave={event => { if (event.pointerType === 'mouse' && !rowDrag.current && !rowFloat) schedulePreviewClose(); }}>
       <button className="drawer-close" onClick={clearHover} aria-label="关闭节点详情预览">×</button>
       {contextContent(active.themeId, active.id)}
     </aside>}
+    {nodeToDelete && <dialog ref={nodeDeleteDialog} className="note-delete-dialog" aria-labelledby="delete-node-title" aria-describedby="delete-node-description"
+      onCancel={event => { event.preventDefault(); if (!nodeSaving) setNodeToDelete(null); }}>
+      <h2 id="delete-node-title">是否移除这个节点？</h2>
+      <p id="delete-node-description">仅删除脑图节点「{nodeToDelete.node.label}」，保留笔记和核心观点。</p>
+      {nodeIssue && <p className="delete-error" role="alert">{nodeIssue}</p>}
+      <div className="note-delete-actions">
+        <button type="button" autoFocus disabled={nodeSaving} onClick={() => setNodeToDelete(null)}>取消</button>
+        <button type="button" className="note-delete-confirm" disabled={nodeSaving || nodeIssue.includes('重新确认')} onClick={() => void deleteCanvasNode()}>{nodeSaving ? '删除中…' : '移出脑图'}</button>
+      </div>
+    </dialog>}
     {deleteNoteId && <dialog ref={deleteDialog} className="note-delete-dialog" aria-labelledby="delete-note-title" aria-describedby="delete-note-description"
       onCancel={event => { event.preventDefault(); if (!deleting) setDeleteNoteId(null); }}>
       <h2 id="delete-note-title">是否删除这篇笔记？</h2>
@@ -586,5 +873,10 @@ function UserWorkspace({ userId }: { userId: string }) {
     {moving && <section ref={motionSheet} className="right-drawer right-drawer--notes capture-conveyor" aria-label="提交文字">
       <div className="sheet-text sheet-text--typing capture-conveyor-text">{submission.text}</div>
     </section>}
+    {rowFloat && floatingNode && createPortal(<div className="context-row context-row--floating note-readonly" style={{ left: rowFloat.left, top: rowFloat.top, width: rowFloat.width, minHeight: rowFloat.height }} aria-hidden="true">
+      <strong>{floatingNode.label}</strong><p>{floatingNode.detail}</p>
+      {externalNoteReferences.some(pattern => pattern.test(floatingNode.detail)) && data.notes.some(note => note.id === floatingNode.noteId) &&
+        <span className="context-source"><svg aria-hidden="true" viewBox="0 0 18 14" width="16" height="12" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 2v8h13m-4-4 4 4-4 3" /></svg><span>来源</span></span>}
+    </div>, document.body)}
   </main>;
 }

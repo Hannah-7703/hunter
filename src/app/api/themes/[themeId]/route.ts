@@ -1,6 +1,6 @@
 import { validateSession } from '@/lib/auth';
-import { renameTheme } from '@/lib/themeMutations';
-import { normalizeThemeTitle } from '@/shared/themeTitle';
+import { CanvasMutationError, editTheme } from '@/lib/canvasMutations';
+import { parseThemeEdit } from '@/shared/themeEditing';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ themeId: string }> }) {
   try {
@@ -10,17 +10,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ th
 
     const { themeId } = await params;
     const body = await request.json().catch(() => null);
-    const title = typeof body?.title === 'string' ? normalizeThemeTitle(body.title) : null;
-    if (!themeId || themeId.length > 200 || !title || typeof body?.expectedTitle !== 'string' || body.expectedTitle.length > 2000
-      || !Object.keys(body).every(key => key === 'title' || key === 'expectedTitle')) {
+    let edit;
+    try { edit = parseThemeEdit(body); } catch {
       return Response.json({ code: 'INVALID_THEME_TITLE' }, { status: 400 });
     }
-
-    const saved = await renameTheme(session.userId, themeId, title, body.expectedTitle);
-    if (saved === 'conflict') return Response.json({ code: 'THEME_TITLE_CHANGED' }, { status: 409 });
+    if (!themeId || themeId.length > 200) return Response.json({ code: 'INVALID_THEME_TITLE' }, { status: 400 });
+    const saved = await editTheme(session.userId, themeId, edit);
     if (!saved) return Response.json({ code: 'THEME_NOT_FOUND' }, { status: 404 });
     return Response.json(saved);
-  } catch {
+  } catch (error) {
+    if (error instanceof CanvasMutationError) return Response.json({ code: error.code }, { status: error.status });
     return Response.json({ code: 'THEME_UNAVAILABLE' }, { status: 503 });
   }
 }

@@ -31,7 +31,7 @@ export function publicOperationStatus(row: Record<string, unknown>): NoteOperati
 export async function acceptNote(userId: string, input: SubmitNoteInput): Promise<NoteOperationStatus> {
   requireUser(userId);
   const { data, error } = await database().rpc('phase_3_accept_note', {
-    p_user_id: userId, p_operation_id: input.operationId, p_content: input.content,
+    p_user_id: userId, p_operation_id: input.operationId, p_content: input.content, p_from_voice: input.fromVoice,
   });
   if (error?.message === 'OPERATION_CONFLICT' || error?.message === 'OPERATION_DELETED') throw new NoteOperationError(error.message);
   if (error || !data) throw new NoteOperationError('OPERATION_UNAVAILABLE');
