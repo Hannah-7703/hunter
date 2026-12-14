@@ -33,6 +33,10 @@ describe('graph model request boundaries', () => {
     for (let index = 0; index < exampleInputs.length; index++) {
       expect(() => parseClusters(JSON.parse(messages[index * 2 + 2].content), exampleInputs[index])).not.toThrow();
     }
+    const mixedExample = JSON.parse(messages[6].content);
+    expect(mixedExample.groups).toHaveLength(2);
+    expect(mixedExample.ungroupedIds).toEqual(['example-3-e']);
+    expect(mixedExample.groups.flatMap((group: { candidateIds: string[] }) => group.candidateIds)).not.toContain('example-3-e');
     expect(Object.keys(payload.candidates[0])).toEqual(['id', 'noteId', 'summary', 'detail']);
     expect(payload.candidates[0].noteId).toBe('note');
     expect(mocks.chat.mock.calls[0][0][0].content).toMatch(/JSON/);
@@ -49,17 +53,17 @@ describe('graph model request boundaries', () => {
       const input = JSON.parse(matchingMessages[index].content);
       expect(() => parseThemeMatches(JSON.parse(matchingMessages[index + 1].content), input.points, input.themes)).not.toThrow();
     }
-    expect(JSON.parse(matchingMessages[6].content).matches.map((match: { themeId: string | null }) => match.themeId)).toEqual(['example-theme-3-1', 'example-theme-3-1', null, null]);
+    expect(JSON.parse(matchingMessages[6].content).matches.map((match: { themeId: string | null }) => match.themeId)).toEqual(['example-theme-3-1', 'example-theme-3-1', null, null, null]);
     const { candidates } = JSON.parse(mocks.chat.mock.calls[1][0].at(-1).content);
     expect(candidates[0].type).toBe(typed.type);
     expect(candidates[1]).not.toHaveProperty('type');
   });
-  it('adds rule-specific feedback to a fresh request without changing input or accepting singleton groups', async () => {
+  it('retains retry feedback and recovers singleton output without another model request', async () => {
     const candidates = [candidate, { ...candidate, id: 'two' }];
     mocks.chat.mockResolvedValueOnce({ content: JSON.stringify({
       groups: [{ title: '单节点主题', semanticSummary: '不合法', candidateIds: ['one'] }], ungroupedIds: ['two'],
     }) }).mockResolvedValue({ content: JSON.stringify({ groups: [], ungroupedIds: ['one', 'two'] }) });
-    await expect(clusterScatters(candidates, 'GRAPH_CLUSTER_VALIDATION:group_too_small')).rejects.toMatchObject({ validationRule: 'group_too_small' });
+    await expect(clusterScatters(candidates, 'GRAPH_CLUSTER_VALIDATION:group_too_small')).resolves.toEqual({ groups: [], ungroupedIds: ['two', 'one'] });
     await clusterScatters(candidates, 'GRAPH_CLUSTER_VALIDATION:duplicate_candidate_id');
     await clusterScatters(candidates, 'GRAPH_INVALID_RESPONSE');
     await clusterScatters(candidates);

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 输入身份、原始/整理文本分存、至少一个要点、零要点拒绝 | noteOperation/organizeNote 单测；acceptance/organization SQL；真实 HTTP | 服务端基础链路通过；页面展示待人工 |
 | 原始输入先保存、整理结果与成功事件原子提交、有效缓存复用 | advanceOrganization 单测；organization SQL；真实 HTTP | 通过，浏览器断网、关闭重开待人工 |
-| 分类顺序、未知 ID/遗漏/重复/单节点组拒绝、情绪不入图 | graphAnalysis/graphPlan 单测；graph SQL；真实 HTTP 节点数量核对 | 基础服务契约通过；真实语义质量由人工评估 |
+| 分类顺序、未知 ID/遗漏/重复拒绝、单节点组转散点、情绪不入图 | graphAnalysis/graphPlan/advanceGraph 单测；graph SQL；真实 HTTP 节点数量核对 | 2026-12-14 更新：先完整校验归属，再将单节点组转散点，合法主题照常提交；空组仍拒绝。真实语义质量由人工评估 |
 | 无主题首次成组、已有主题下散点 4/5 阈值、同轮多组 | graph SQL；graphAnalysis/graphPlan 单测 | 通过；多组已补真实 SQL 事务验证 |
 | 正常无分组不重复分析、保留 6 散点后仅新增 1 条即可再触发 | graph SQL 新增边界用例 | 通过，不存在等新增 3 条的条件 |
 | 候选删除后不足两个不成主题 | graph SQL；graphPlan 单测 | 通过；用户拖拽属于 Phase 4 |

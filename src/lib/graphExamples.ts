@@ -29,6 +29,7 @@ const examples = [
       { id: 'example-3-b', noteId: 'example-note-hunter', summary: 'Hunter项目preview已部署第四版', detail: 'Hunter项目的Preview部署已经进行到第四个版本。', type: '工作总结/复盘' },
       { id: 'example-3-c', noteId: 'example-note-hunter', summary: 'AI多次迭代会保留旧视觉代码而非清除', detail: '多次使用AI开发时，新视觉效果通过新增代码实现并掩盖旧效果代码，而不是清除旧代码。', type: '工作总结/复盘' },
       { id: 'example-3-d', noteId: 'example-note-hunter', summary: '确认冒烟测试必要，不因本地无问题省略', detail: '之前考虑过本地正常是否就不需要Preview，现在确认冒烟测试仍然必要。', type: '工作总结/复盘' },
+      { id: 'example-3-e', noteId: 'example-note-garden', summary: '薄荷浇水应先检查土壤', detail: '种植薄荷时先检查土壤干湿，再决定是否浇水，避免持续积水。', type: '知识观点/概念理解' },
     ],
     groups: [
       { title: 'Hunter测试与部署进展', semanticSummary: '收纳Hunter项目技术收尾、测试安排和Preview部署进展，回顾本次项目推进情况，不收纳跨项目可复用的开发经验。', candidateIds: ['example-3-a', 'example-3-b'] },
@@ -42,7 +43,8 @@ export function graphExampleMessages(mode: 'match' | 'cluster'): { role: string;
     if (mode === 'cluster') {
       return [
         { role: 'user', content: JSON.stringify({ candidates: example.candidates }) },
-        { role: 'assistant', content: JSON.stringify({ groups: example.groups, ungroupedIds: [] }) },
+        { role: 'assistant', content: JSON.stringify({ groups: example.groups,
+          ungroupedIds: example.candidates.filter(point => !example.groups.some(group => group.candidateIds.includes(point.id))).map(point => point.id) }) },
       ];
     }
     // Third matching example has no experience theme: reusable points must return null.

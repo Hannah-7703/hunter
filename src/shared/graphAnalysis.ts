@@ -52,12 +52,17 @@ export function parseClusters(value: unknown, candidates: readonly GraphCandidat
   };
   const groups = value.groups.map(item => {
     if (!record(item) || !exactKeys(item, ['title', 'semanticSummary', 'candidateIds']) || !Array.isArray(item.candidateIds)) return reject('invalid_group_shape');
-    if (item.candidateIds.length < 2) return reject('group_too_small', item.candidateIds.length);
+    if (item.candidateIds.length === 0) return reject('group_too_small', 0);
     return { title: text(item.title, 80, 'invalid_title'), semanticSummary: text(item.semanticSummary, 2000, 'invalid_semantic_summary'), candidateIds: item.candidateIds.map(take) };
   });
   const ungroupedIds = value.ungroupedIds.map(take);
   if (seen.size !== allowed.size) return reject('missing_candidate_ids', allowed.size - seen.size);
-  return { groups, ungroupedIds };
+  // Validate the entire assignment before recovering singleton groups. This must
+  // never hide duplicate, foreign or missing IDs in a discarded theme.
+  return {
+    groups: groups.filter(group => group.candidateIds.length >= 2),
+    ungroupedIds: [...ungroupedIds, ...groups.filter(group => group.candidateIds.length === 1).flatMap(group => group.candidateIds)],
+  };
 }
 export function shouldCluster(hasThemes: boolean, newScatterCount: number, totalScatterCount: number): boolean {
   return newScatterCount > 0 && (!hasThemes || totalScatterCount >= 5);

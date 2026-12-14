@@ -35,6 +35,24 @@ describe('graph analysis and commit recovery', () => {
     await advanceGraph('user', operationId);
     expect(mocks.match).not.toHaveBeenCalled(); expect(mocks.cluster).not.toHaveBeenCalled(); expect(mocks.commit).toHaveBeenCalledTimes(1);
   });
+  it.each([false, true])('commits recovered singleton output alongside valid themes (all singleton: %s)', async allSingleton => {
+    const snapshot = { ...rawSnapshot, keyPoints: ['a', 'b', 'c'].map(id => ({ id, summary: id, detail: id })) };
+    mocks.claim.mockResolvedValue({ ...lease, snapshot, attempt: { ...lease.attempt, captured: { phase: 'initial', snapshot } } });
+    mocks.refresh.mockResolvedValue(snapshot);
+    mocks.match.mockResolvedValue(snapshot.keyPoints.map(point => ({ pointId: point.id, themeId: null })));
+    mocks.cluster.mockImplementation(candidates => parseClusters({
+      groups: (allSingleton ? [['a'], ['b'], ['c']] : [['a', 'b'], ['c']])
+        .map(candidateIds => ({ title: '主题', semanticSummary: '共同语义', candidateIds })), ungroupedIds: [],
+    }, candidates));
+    await expect(advanceGraph('user', operationId)).resolves.toMatchObject({ stage: 'completed' });
+    const plan = mocks.cache.mock.calls.find(call => call[3] === 'plan')![4].plan;
+    expect(plan.themes).toHaveLength(allSingleton ? 0 : 1);
+    expect(plan.nodes).toHaveLength(3);
+    expect(plan.nodes.filter((node: { themeId: string | null }) => node.themeId === null)).toHaveLength(allSingleton ? 3 : 1);
+    expect(plan.hasCluster).toBe(true);
+    expect(mocks.commit).toHaveBeenCalledTimes(1);
+    expect(mocks.fail).not.toHaveBeenCalled();
+  });
   it('reuses valid matching and clustering outputs after a plan save failed', async () => {
     mocks.claim.mockResolvedValue({ ...lease, cachedMatches: { context: [], matches: [{ pointId: 'a', themeId: null }] },
       attempt: { ...lease.attempt, result: { groups: [], ungroupedIds: ['a'] } } });

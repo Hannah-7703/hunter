@@ -381,6 +381,10 @@ semanticSummary 必须是非空字符串，最多 2000 个字符。
 每组至少包含两个不同的候选 ID。
 没有可靠分组时，groups 返回空数组。
 
+输出前逐组核对 candidateIds 中不同 ID 的数量。只有一个成员的拟议主题不要输出，
+将该候选放入 ungroupedIds；其余确实相关的分组可以保留。
+再核对所有分组与 ungroupedIds，确保输入 ID 不遗漏、不重复。
+
 不输出 type、具体或可复用标签、分类依据、分析过程、颜色、坐标或其他字段。${clusterCorrection(previousErrorCode)}`,
     { candidates: candidates.map(({ id, noteId, summary, detail, type }) => ({ id, noteId, summary, detail, type })) }, 'cluster');
   return parseClusters(output, candidates);
