@@ -1,4 +1,13 @@
 import type { ThemeColorKey } from '@/shared/domain';
+import optimizedMaterialAssets from './optimizedMaterialAssets.json';
+
+// Keep material identities stable for color, text contrast and deterministic selection.
+// Only the network URL changes; unknown assets continue to use their original URL.
+export function getMaterialSrc(asset: string): string {
+  return (optimizedMaterialAssets as Record<string, string>)[asset] ?? asset;
+}
+
+export const holdingJarAsset = getMaterialSrc('/assets/holding/candy-jar.png');
 
 const themeAssets = {
   sprout: ['/assets/nodes/sprout/2.png', '/assets/nodes/sprout/4.png'],

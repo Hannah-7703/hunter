@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getMaterialSrc } from '@/lib/assetManifest';
 
 type NodeMaterialProps = {
   alt: string;
@@ -17,7 +18,7 @@ export function NodeMaterial({ alt, asset, size }: NodeMaterialProps) {
 
   return (
     <span className="node-material" style={{ width: size, height: size }}>
-      <img src={asset} alt={alt} draggable={false} onError={() => setFailed(true)} />
+      <img src={getMaterialSrc(asset)} alt={alt} draggable={false} onError={() => setFailed(true)} />
     </span>
   );
 }

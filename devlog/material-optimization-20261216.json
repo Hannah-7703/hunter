@@ -1,0 +1,263 @@
+[
+  {
+    "source": "/assets/holding/candy-jar.png",
+    "output": "/assets/holding/candy-jar.d049f5385156ac3e.webp",
+    "width": 1254,
+    "height": 1254,
+    "originalBytes": 1296204,
+    "servedBytes": 887248,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/breeze/1.png",
+    "output": "/assets/nodes/breeze/1.80fc7a46cfdb9641.webp",
+    "width": 687,
+    "height": 691,
+    "originalBytes": 400492,
+    "servedBytes": 207914,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/breeze/2.png",
+    "output": "/assets/nodes/breeze/2.f6d535d4dbcd303b.webp",
+    "width": 687,
+    "height": 687,
+    "originalBytes": 424861,
+    "servedBytes": 214600,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/breeze/3.png",
+    "output": "/assets/nodes/breeze/3.8f9ebb711a20f1a4.webp",
+    "width": 685,
+    "height": 687,
+    "originalBytes": 400699,
+    "servedBytes": 209452,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/breeze/4.png",
+    "output": "/assets/nodes/breeze/4.ce1c6283df4e8ea7.webp",
+    "width": 597,
+    "height": 613,
+    "originalBytes": 364805,
+    "servedBytes": 172410,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/citrus/1.png",
+    "output": "/assets/nodes/citrus/1.9590f3377c53e386.webp",
+    "width": 601,
+    "height": 613,
+    "originalBytes": 365783,
+    "servedBytes": 181562,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/citrus/2.png",
+    "output": "/assets/nodes/citrus/2.d6129cf7a00d57a5.webp",
+    "width": 599,
+    "height": 611,
+    "originalBytes": 363787,
+    "servedBytes": 179266,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/citrus/3.png",
+    "output": "/assets/nodes/citrus/3.49e0e365e6e047bd.webp",
+    "width": 599,
+    "height": 611,
+    "originalBytes": 393288,
+    "servedBytes": 184478,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/citrus/4.png",
+    "output": "/assets/nodes/citrus/4.0caa736151ae2317.webp",
+    "width": 599,
+    "height": 611,
+    "originalBytes": 380894,
+    "servedBytes": 180794,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/cocoa/1.png",
+    "output": "/assets/nodes/cocoa/1.d0ae3950b991f4b9.webp",
+    "width": 687,
+    "height": 687,
+    "originalBytes": 408107,
+    "servedBytes": 207928,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/cocoa/2.png",
+    "output": "/assets/nodes/cocoa/2.a717c61700f2cedc.webp",
+    "width": 689,
+    "height": 689,
+    "originalBytes": 409390,
+    "servedBytes": 214348,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/cocoa/3.png",
+    "output": "/assets/nodes/cocoa/3.88721b01cc7af49c.webp",
+    "width": 685,
+    "height": 687,
+    "originalBytes": 435495,
+    "servedBytes": 213146,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/cocoa/4.png",
+    "output": "/assets/nodes/cocoa/4.601bfb43e67f394b.webp",
+    "width": 687,
+    "height": 689,
+    "originalBytes": 531974,
+    "servedBytes": 240022,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/ember/2.png",
+    "output": "/assets/nodes/ember/2.3fd9e5f95597a3fc.webp",
+    "width": 597,
+    "height": 613,
+    "originalBytes": 405491,
+    "servedBytes": 189590,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/ember/4.png",
+    "output": "/assets/nodes/ember/4.d359648bc0364a82.webp",
+    "width": 599,
+    "height": 611,
+    "originalBytes": 377662,
+    "servedBytes": 175926,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/ember/pink-3.png",
+    "output": "/assets/nodes/ember/pink-3.a373e52d36992325.webp",
+    "width": 489,
+    "height": 495,
+    "originalBytes": 204802,
+    "servedBytes": 92506,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/ember/pink-5.png",
+    "output": "/assets/nodes/ember/pink-5.0396d963d2650a48.webp",
+    "width": 487,
+    "height": 495,
+    "originalBytes": 228171,
+    "servedBytes": 100712,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/mocha/1.png",
+    "output": "/assets/nodes/mocha/1.f496dd7ac7d42253.webp",
+    "width": 599,
+    "height": 609,
+    "originalBytes": 340588,
+    "servedBytes": 170950,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/mocha/2.png",
+    "output": "/assets/nodes/mocha/2.1b055a9d39d73944.webp",
+    "width": 601,
+    "height": 613,
+    "originalBytes": 382439,
+    "servedBytes": 183310,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/mocha/4.png",
+    "output": "/assets/nodes/mocha/4.23ff21297a223ce7.webp",
+    "width": 603,
+    "height": 615,
+    "originalBytes": 417764,
+    "servedBytes": 197722,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/scatter-white.png",
+    "output": "/assets/nodes/scatter-white.3a3685f1dda088ac.webp",
+    "width": 687,
+    "height": 689,
+    "originalBytes": 363647,
+    "servedBytes": 200284,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/sprout/2.png",
+    "output": "/assets/nodes/sprout/2.35d51fdb14a74300.webp",
+    "width": 599,
+    "height": 611,
+    "originalBytes": 361000,
+    "servedBytes": 171656,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/sprout/4.png",
+    "output": "/assets/nodes/sprout/4.e155b63cecd98ecc.webp",
+    "width": 685,
+    "height": 687,
+    "originalBytes": 426941,
+    "servedBytes": 208470,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/tide/2.png",
+    "output": "/assets/nodes/tide/2.49f454eff119b6c5.webp",
+    "width": 687,
+    "height": 689,
+    "originalBytes": 431190,
+    "servedBytes": 217368,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/tide/3.png",
+    "output": "/assets/nodes/tide/3.d8fa4589665e3e54.webp",
+    "width": 687,
+    "height": 689,
+    "originalBytes": 462949,
+    "servedBytes": 224238,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/tide/4.png",
+    "output": "/assets/nodes/tide/4.0499ffa2c23c53ae.webp",
+    "width": 687,
+    "height": 689,
+    "originalBytes": 487249,
+    "servedBytes": 227872,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/violet/2.png",
+    "output": "/assets/nodes/violet/2.55e6ad9d8ab6b8bd.webp",
+    "width": 685,
+    "height": 689,
+    "originalBytes": 406335,
+    "servedBytes": 201058,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/violet/3.png",
+    "output": "/assets/nodes/violet/3.f8b924bba111f612.webp",
+    "width": 685,
+    "height": 687,
+    "originalBytes": 397751,
+    "servedBytes": 202562,
+    "visiblePixelsAndAlphaEqual": true
+  },
+  {
+    "source": "/assets/nodes/violet/4.png",
+    "output": "/assets/nodes/violet/4.64360f322948a2f5.webp",
+    "width": 689,
+    "height": 691,
+    "originalBytes": 521044,
+    "servedBytes": 235258,
+    "visiblePixelsAndAlphaEqual": true
+  }
+]

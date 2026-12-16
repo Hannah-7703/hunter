@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import type { MindNode, Theme } from '@/shared/domain';
 import { nodeDiameter } from '@/shared/canvasPacking';
-import { getNodeAsset, getNodeFlowColor, usesLightNodeText } from '@/lib/assetManifest';
+import { getNodeAsset, getNodeFlowColor, holdingJarAsset, usesLightNodeText } from '@/lib/assetManifest';
 import { DEFAULT_VIEWPORT, getBounds, getDensestScatterCenter, getNodeContentLevel, hasDragged, hasVisibleBall, initialViewport, MAX_ZOOM_PERCENT, MIN_ZOOM_PERCENT, scaleToZoomPercent, type CanvasPoint, type CanvasViewport, zoomAt, zoomPercentToScale } from '@/lib/canvasMath';
 import { NodeContent } from '@/components/NodeContent';
 import { NodeMaterial } from '@/components/NodeMaterial';
@@ -360,9 +360,9 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
             onPointerDown={beginHeldDrag}>
             <span className="holding-jar-art" aria-hidden="true">
               <span className="holding-jar-mouth" />
-              <Image className="holding-jar-body" src="/assets/holding/candy-jar.png" width={1280} height={1280} alt="" draggable={false} unoptimized />
-              <Image className="holding-jar-lid" src="/assets/holding/candy-jar.png" width={1280} height={1280} alt="" draggable={false} unoptimized />
-              <Image className="holding-jar-bow" src="/assets/holding/candy-jar.png" width={1280} height={1280} alt="" draggable={false} unoptimized />
+              <Image className="holding-jar-body" src={holdingJarAsset} width={1280} height={1280} alt="" draggable={false} unoptimized />
+              <Image className="holding-jar-lid" src={holdingJarAsset} width={1280} height={1280} alt="" draggable={false} unoptimized />
+              <Image className="holding-jar-bow" src={holdingJarAsset} width={1280} height={1280} alt="" draggable={false} unoptimized />
             </span>
             {heldNode && <span className="holding-jar-count">1</span>}
           </button>
