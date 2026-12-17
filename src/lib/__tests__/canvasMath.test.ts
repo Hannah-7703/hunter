@@ -11,8 +11,10 @@ describe('Phase 2 canvas contract', () => {
     expect(clampScale(4)).toBe(MAX_SCALE);
     expect(getNodeContentLevel(1, 88)).toBe('material');
     expect(getNodeContentLevel(1, 104)).toBe('title');
-    expect(getNodeContentLevel(1.6, 104)).toBe('detail');
-    expect(getNodeContentLevel(1.15, 148)).toBe('detail');
+    expect(getNodeContentLevel(1, 90)).toBe('title');
+    expect(getNodeContentLevel(1.6, 104)).toBe('title');
+    expect(getNodeContentLevel(1.15, 148)).toBe('title');
+    expect(getNodeContentLevel(zoomPercentToScale(300), 198)).toBe('title');
   });
   it('keeps 10 percent unchanged and maps the previous 50 percent size to 100 percent', () => {
     expect(zoomPercentToScale(10)).toBeCloseTo(0.1);

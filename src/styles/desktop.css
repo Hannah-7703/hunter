@@ -276,17 +276,6 @@
   -webkit-box-orient:vertical;
   -webkit-line-clamp:2
 }
-.node-content small {
-  display:-webkit-box;
-  overflow:hidden;
-  margin-top:3px;
-  color:rgba(44,45,43,.72);
-  font-size:clamp(7px,calc(var(--node-size) * .050),10px);
-  line-height:1.24;
-  word-break:break-all;
-  -webkit-box-orient:vertical;
-  -webkit-line-clamp:1
-}
 .canvas-empty {
   position:absolute;
   inset:0;
@@ -1514,7 +1503,7 @@ textarea.sheet-text--typing { background:var(--glass-inset-background); box-shad
   position:static;
   align-self:flex-end;
 }
-.node-text-overlay--light .node-content,.node-text-overlay--light .node-content small { color:#fff }
+.node-text-overlay--light .node-content { color:#fff }
 .node-text-overlay--light .node-content { text-shadow:0 1px 2px rgba(36,19,37,.72) }
 .capture-sheet .type-sheet-foot { flex-shrink:0 }
 .organize:disabled { cursor:default; opacity:.5 }

@@ -23,11 +23,10 @@ export function scaleToZoomPercent(scale: number): number {
   return Math.round(MIN_ZOOM_PERCENT + (clampScale(scale) - MIN_SCALE) * 90 / 0.4);
 }
 
-export function getNodeContentLevel(scale: number, diameter: number): 'material' | 'title' | 'detail' {
+export function getNodeContentLevel(scale: number, diameter: number): 'material' | 'title' {
   const renderedDiameter = diameter * scale;
   if (renderedDiameter < 90) return 'material';
-  if (renderedDiameter < 128) return 'title';
-  return 'detail';
+  return 'title';
 }
 
 export function hasVisibleBall(balls: readonly CanvasBall[], viewport: CanvasViewport, width: number, height: number): boolean {
