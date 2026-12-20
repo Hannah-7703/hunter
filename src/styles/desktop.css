@@ -1570,21 +1570,26 @@ textarea.sheet-text--typing { background:var(--glass-inset-background); box-shad
 .node-action-dock--open .delete-bin::before,.node-action-dock--open .delete-bin::after { transform:translateY(-4px) rotate(-24deg) }
 .desktop-workspace .workspace-notice { bottom:100px }
 .recording-scrim { position:fixed; inset:0; z-index:39; background:rgba(238,235,250,.08); touch-action:none }
-.recording-live { width:min(720px,70vw); max-width:calc(100vw - 24px); z-index:40 }
-.recording-live .record-panel { height:auto; min-height:244px; padding-top:28px; padding-bottom:70px; -webkit-backdrop-filter:blur(22px) saturate(1.22) }
-.recording-live .record-wave-row { height:112px; margin-top:14px; margin-bottom:8px }
-.recording-live-alert { position:absolute; bottom:calc(100% + 12px); left:0; right:0; margin:0; padding:12px 16px; border-radius:16px; background:rgba(245,240,251,.96); color:#873e54; font-size:16px; line-height:1.6; box-shadow:0 6px 18px rgba(75,56,127,.12) }
-.recording-close { position:absolute; top:10px; right:16px }
 .recording-issue { margin:8px 0; color:#565269; font-size:13px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere }
-.recording-live .record-control,.recording-live .record-submit { display:grid; place-items:center; color:#6c5db0 }
-.recording-live.recording-showcase--paused .record-control::before { content:none }
-.recording-review { z-index:40; -webkit-backdrop-filter:blur(14px) saturate(1.2) }
-.recording-review > div { display:flex; flex-direction:column; gap:10px; height:100%; min-height:0 }
-.recording-review .central-transcript-head { margin:0 48px 0 0; flex-shrink:0; font-size:22px }
-.recording-review .recording-issue { font-size:16px }
-.recording-review .sheet-text { flex:1 1 180px; height:auto; min-height:80px; width:100%; resize:none; background:var(--glass-inset-background); box-shadow:var(--glass-inset-shadow) }
+.recording-workspace { overflow:hidden; --recording-controls-height:208px }
+.recording-workspace .sheet-close { z-index:3 }
+.recording-viewport { height:100%; overflow:hidden }
+.recording-slide { height:100%; transform:translateY(0); transition:transform 240ms var(--ease-in-out) }
+.recording-workspace--review .recording-slide { transform:translateY(calc(-1 * var(--recording-controls-height))) }
+.recording-controls { position:relative; height:var(--recording-controls-height); padding-top:8px }
+.recording-controls .record-wave-row { height:108px; margin:10px 0 }
+.recording-controls .record-panel-foot { bottom:22px }
+.recording-controls .record-control,.recording-controls .record-submit { display:grid; place-items:center; color:#6c5db0 }
+.recording-transcript { height:calc(100% - var(--recording-controls-height)); display:flex; flex-direction:column; gap:14px; min-height:0 }
+.recording-workspace--review .recording-transcript { height:100% }
+.recording-workspace .central-transcript-head { margin:0 40px 0 0; flex-shrink:0; font-size:22px }
+.recording-workspace .sheet-text { flex:1; width:100%; height:auto; min-height:0; overflow:auto; background:var(--glass-inset-background); box-shadow:var(--glass-inset-shadow) }
+.recording-stream { font-size:18px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere }
+.recording-interim,.recording-placeholder { opacity:.55 }
+.recording-workspace .recording-issue { margin:0; font-size:14px; flex-shrink:0 }
+.recording-issue--critical { color:#873e54 }
 .capture-sheet textarea.sheet-text { font-size:18px; line-height:1.7 }
-.recording-review .type-sheet-foot { position:static; margin-left:auto; flex-shrink:0 }
+.recording-workspace .type-sheet-foot { position:static; margin-left:auto; flex-shrink:0 }
 .recording-review-tools { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:13px; color:#565269; flex-shrink:0 }
 .recording-review-tools button,.recording-candidate button { border:1px solid rgba(255,255,255,.65); border-radius:12px; padding:7px 12px; background:rgba(255,255,255,.32); color:#544b73; font:inherit; cursor:pointer }
 .recording-candidate { flex:0 1 auto; min-height:0; max-height:30vh; overflow:auto; padding:12px; border:1px solid rgba(255,255,255,.65); border-radius:16px; background:rgba(255,255,255,.28) }
@@ -1597,20 +1602,17 @@ textarea.sheet-text--typing { background:var(--glass-inset-background); box-shad
 .recording-exit p { font-size:18px }
 .recording-exit .note-delete-actions { flex-basis:100%; flex-wrap:wrap; margin-top:16px; font-size:18px }
 .recording-exit .note-delete-actions button { font:inherit }
-.recording-live button:focus-visible,.recording-review button:focus-visible { outline:2px solid #736898; outline-offset:3px }
+.recording-workspace button:focus-visible { outline:2px solid #736898; outline-offset:3px }
 .desktop-workspace textarea,.desktop-workspace textarea:focus,.desktop-workspace textarea:focus-visible,
 .desktop-workspace [contenteditable="true"],.desktop-workspace [contenteditable="true"]:focus,
 .desktop-workspace [contenteditable="true"]:focus-visible,
 .desktop-workspace input[type="text"],.desktop-workspace input[type="text"]:focus,
 .desktop-workspace input[type="text"]:focus-visible { outline:none; border:0; caret-color:currentColor }
 @media (max-width:720px) {
-  .recording-live { width:calc(100vw - 24px) }
-  .recording-review { width:calc(100vw - 16px); padding:32px 18px 20px }
-  .recording-review .sheet-close { right:12px; top:14px }
+  .recording-workspace .sheet-close { right:12px; top:14px }
 }
 @media (prefers-reduced-motion:reduce) {
-  .recording-live { animation:none; transform:translate(-50%,0); opacity:1 }
-  .recording-live .record-wave i { height:4px !important }
+  .recording-slide { transition:none }
 }
 @media (prefers-reduced-motion:reduce) {
   .canvas-node--pulse,.node-text-overlay--pulse { animation:none; outline:2px solid #736898; outline-offset:4px }

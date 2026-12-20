@@ -1,5 +1,18 @@
 import { recognitionConstructor } from './browserRecognition';
 import type { RecordingSegment } from '@/shared/recording';
+import { withDeadline } from './deadline';
+
+// Only exact digital silence is skipped. Quiet speech/ambient noise must still
+// go through recognition; no-speech alone is not proof that the window is empty.
+export function isDigitalSilence(buffer: AudioBuffer, offset: number, duration: number): boolean {
+  if (!(buffer.numberOfChannels > 0) || !(buffer.sampleRate > 0)) return false;
+  const start = Math.floor(offset * buffer.sampleRate), end = Math.ceil((offset + duration) * buffer.sampleRate);
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = start; i < Math.min(end, samples.length); i++) if (samples[i] !== 0) return false;
+  }
+  return true;
+}
 
 export async function retryAudio(blob: Blob, signal: AbortSignal, onProgress: (seconds: number, duration: number) => void,
   checkpoints?: { windows: NonNullable<RecordingSegment['retryWindows']>; save: (window: NonNullable<RecordingSegment['retryWindows']>[number]) => Promise<void> }): Promise<string> {
@@ -8,13 +21,17 @@ export async function retryAudio(blob: Blob, signal: AbortSignal, onProgress: (s
   const context = new AudioContext({ sampleRate: 16000 });
   const results: string[] = [];
   try {
-    await context.resume();
-    const buffer = await context.decodeAudioData(await blob.arrayBuffer());
+    await withDeadline(context.resume(), 3000, 'AUDIO_RETRY_INCOMPLETE');
+    const buffer = await withDeadline(context.decodeAudioData(await blob.arrayBuffer()), 30000, 'DECODE_FAILED');
     for (let offset = 0; offset < buffer.duration; offset += 20) {
       signal.throwIfAborted();
       const duration = Math.min(20, buffer.duration - offset);
       const cached = checkpoints?.windows.find(window => window.offset === offset && Math.abs(window.duration - duration) < .001);
       if (cached) { results.push(cached.text); onProgress(offset + duration, buffer.duration); continue; }
+      if (isDigitalSilence(buffer, offset, duration)) {
+        await checkpoints?.save({ offset, duration, text: '' });
+        results.push(''); onProgress(offset + duration, buffer.duration); continue;
+      }
       const text = await new Promise<string>((resolve, reject) => {
         const source = context.createBufferSource(); source.buffer = buffer;
         const destination = context.createMediaStreamDestination();
@@ -51,5 +68,5 @@ export async function retryAudio(blob: Blob, signal: AbortSignal, onProgress: (s
       results.push(text); onProgress(offset + duration, buffer.duration);
     }
     return results.join('');
-  } finally { await context.close(); }
+  } finally { await withDeadline(context.close(), 3000, 'AUDIO_RETRY_INCOMPLETE'); }
 }

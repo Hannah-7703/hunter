@@ -6,11 +6,13 @@ import * as storage from './recordingStorage';
 import { captureAudio, type AudioCapture } from './audioCapture';
 import { listenToTrack } from './browserRecognition';
 import { retryAudio } from './audioRetry';
+import { withDeadline } from './deadline';
 
 export interface RecordingView {
   session: RecordingSession; capture: CapturePhase; recognition: RecognitionPhase;
   elapsedMs: number; level: number; issue: string; candidate: string | null;
   progress: string; recovered: boolean;
+  interim: string; recognitionIssue: string;
 }
 export class RecordingController {
   private owner = crypto.randomUUID();
@@ -29,17 +31,21 @@ export class RecordingController {
   private editTimer: ReturnType<typeof setTimeout> | undefined;
   private reviewRequested = false;
   private runningBaseMs = 0;
+  private saveFailed = false;
   private view: RecordingView;
   constructor(private userId: string, private changed: (view: RecordingView) => void) {
     this.view = { session: createRecordingSession(userId, crypto.randomUUID(), crypto.randomUUID(), Date.now()),
-      capture: 'idle', recognition: 'idle', elapsedMs: 0, level: 0, issue: '', candidate: null, progress: '', recovered: false };
+      capture: 'idle', recognition: 'idle', elapsedMs: 0, level: 0, issue: '', candidate: null, progress: '', recovered: false,
+      interim: '', recognitionIssue: '' };
   }
   get state() { return this.view; }
   private publish() { if (!this.disposed) this.changed({ ...this.view, session: structuredClone(this.view.session) }); }
   private fail(error: unknown) {
+    this.saveFailed = true;
     const code = error instanceof Error ? error.message : '';
     this.view.issue = code === 'LEASE_LOST' ? '另一页面正在操作这段录音，请关闭其他录音页面后重试。'
       : code === 'EXPIRED' ? '这段未提交录音已过期。请保留当前可见文字，重新开始。'
+      : code.includes('TIMEOUT') ? '录音收尾或保存超时，尚未确认音频完整保存。请保持页面打开并保留可见文字。'
       : '本机录音暂存失败，请保持页面打开；不能保证刷新后恢复。';
     this.publish();
     if (this.audio) void this.pause();
@@ -47,7 +53,7 @@ export class RecordingController {
   private save(chunk?: { segmentId: string; sequence: number; blob: Blob }): Promise<void> {
     this.view.session.revision++;
     const snapshot = structuredClone(this.view.session);
-    const task = this.writes.then(() => storage.saveRecording(snapshot, this.owner, chunk));
+    const task = this.writes.then(() => withDeadline(storage.saveRecording(snapshot, this.owner, chunk), 10000, 'STORAGE_TIMEOUT'));
     this.writes = task;
     void task.catch(error => this.fail(error));
     return task;
@@ -85,10 +91,11 @@ export class RecordingController {
   }
   resume(): Promise<void> {
     if (this.starting) return this.starting;
-    if (this.disposed || this.audio || this.stopping || this.retryWork || this.view.session.submission !== 'unsubmitted' || this.view.session.capturedMs >= RECORDING_LIMIT_MS) return Promise.resolve();
+    if (this.saveFailed || this.disposed || this.audio || this.stopping || this.retryWork || this.view.session.submission !== 'unsubmitted' || this.view.session.capturedMs >= RECORDING_LIMIT_MS) return Promise.resolve();
     const token = ++this.generation;
     this.reviewRequested = false;
     this.view.capture = 'requesting_permission'; this.view.issue = ''; this.publish();
+    this.view.recognitionIssue = ''; this.view.interim = '';
     this.starting = (async () => {
       try {
         this.touch(); await this.save();
@@ -100,6 +107,11 @@ export class RecordingController {
         const audio = await captureAudio({
           cancelled: () => token !== this.generation || this.disposed,
           failure: () => { this.view.issue = '采集设备或音频暂存中断，请保持页面打开并检查设备。'; this.publish(); if (this.audio) void this.pause(); },
+          recognitionFailure: () => {
+            if (token !== this.generation || this.disposed) return;
+            this.view.recognition = 'interrupted';
+            this.view.recognitionIssue = '实时转写已暂停，音频仍在录制。请暂停后检查文字，或完成录音后重新识别。'; this.publish();
+          },
           chunk: async blob => {
             if (token !== this.generation) return;
             const sequence = segment.chunkCount++;
@@ -117,20 +129,24 @@ export class RecordingController {
         this.view.capture = 'recording'; this.view.recognition = 'listening';
         try {
           this.speech = listenToTrack(audio.track, {
-            ready: () => { if (token === this.generation) { this.view.recognition = 'listening'; this.publish(); } },
+            ready: () => { if (token === this.generation) { this.view.recognition = 'listening'; this.view.recognitionIssue = ''; this.publish(); } },
+            restarting: () => { if (token === this.generation) { this.view.recognition = 'restarting'; this.publish(); } },
+            interim: text => { if (token === this.generation) { this.view.interim = text; this.publish(); } },
             text: text => {
               if (token !== this.generation || this.disposed) return;
-              segment.finalText = text;
-              this.view.session.editorText = base + text;
-              void this.save(); this.publish();
+              if (segment.finalText !== text) {
+                segment.finalText = text;
+                this.view.session.editorText = base + text;
+                void this.save(); this.publish();
+              }
             },
             interrupted: () => {
               if (token !== this.generation || this.disposed) return;
               this.view.recognition = 'interrupted';
-              this.view.issue = '实时识别暂时中断。已识别文字保留，完成后可重试缓存识别并核对全文。'; this.publish();
+              this.view.recognitionIssue = '实时转写已停止，音频仍在录制。请暂停后检查文字，或完成录音后重新识别。'; this.publish();
             },
           });
-        } catch { this.view.recognition = 'interrupted'; this.view.issue = '内置识别未能启动，录音仍在暂存，可完成后重试。'; }
+        } catch { this.view.recognition = 'interrupted'; this.view.recognitionIssue = '实时转写未能启动，音频仍在录制。可完成录音后重新识别。'; }
         await this.save(); this.publish();
       } catch (error) {
         if (token !== this.generation || this.disposed) return;
@@ -156,12 +172,13 @@ export class RecordingController {
       try {
         const speech = this.speech?.stop(); this.speech = null;
         audio.stopInput();
-        await Promise.all([audio.stop(), speech]);
+        await withDeadline(Promise.all([audio.stop(), speech]), 15000, 'CAPTURE_STOP_TIMEOUT');
         segment.finalized = true;
         this.touch(); await this.save();
-      } catch (error) { this.fail(error); }
+      } catch (error) { segment.finalized = false; this.fail(error); }
       finally {
         this.generation++; this.stopping = null; this.view.level = 0;
+        this.view.interim = ''; this.view.recognitionIssue = ''; this.view.recognition = 'ready';
         this.view.elapsedMs = this.view.session.capturedMs;
         this.view.capture = this.reviewRequested ? 'review' : 'paused'; this.publish();
       }
@@ -170,7 +187,7 @@ export class RecordingController {
   }
   async finish() { this.reviewRequested = true; await this.pause(); this.view.capture = 'review'; this.publish(); }
   edit(text: string) {
-    if (this.view.session.submission !== 'unsubmitted') return;
+    if (this.audio || this.stopping || this.starting || this.view.session.submission !== 'unsubmitted') return;
     this.touch(); this.view.session.editorRevision++; this.view.session.editorText = text;
     clearTimeout(this.editTimer); this.editTimer = setTimeout(() => { void this.save(); }, 300); this.publish();
   }
@@ -224,6 +241,7 @@ export class RecordingController {
   keepText() { this.view.candidate = null; this.publish(); }
   async freeze() {
     this.cancelRetry(); await this.retryWork; await this.finish();
+    if (this.saveFailed) throw new Error('STORAGE_FAILED');
     clearTimeout(this.editTimer);
     const session = this.view.session;
     if (session.submittedSnapshot) return session.submittedSnapshot;

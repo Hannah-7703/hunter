@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { retryAudio } from '@/lib/recording/audioRetry';
+import { isDigitalSilence, retryAudio } from '@/lib/recording/audioRetry';
 import type { BrowserRecognition } from '@/lib/recording/browserRecognition';
 
 const recognizers: BrowserRecognition[] = [];
@@ -50,6 +50,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe('durable audio retry checkpoints', () => {
+  it('distinguishes exact silence from quiet speech and checks every channel and the full window', () => {
+    const left = new Float32Array(40), right = new Float32Array(40);
+    const buffer = { numberOfChannels: 2, sampleRate: 2, getChannelData: (channel: number) => channel ? right : left } as AudioBuffer;
+    expect(isDigitalSilence(buffer, 0, 20)).toBe(true);
+    right[39] = .000001; expect(isDigitalSilence(buffer, 0, 20)).toBe(false);
+    expect(isDigitalSilence(buffer, 0, 10)).toBe(true);
+  });
   it('resumes after a failed window without replaying successful audio', async () => {
     const windows: { offset: number; duration: number; text: string }[] = [];
     const checkpoints = { windows, save: async (window: typeof windows[number]) => { windows.push(window); } };

@@ -15,6 +15,7 @@ export function recognitionConstructor(): (new () => BrowserRecognition) | undef
 
 export function listenToTrack(track: MediaStreamTrack, callbacks: {
   text: (text: string) => void; interrupted: () => void; ready: () => void;
+  interim?: (text: string) => void; restarting?: () => void;
 }): { stop: () => Promise<void> } {
   const Constructor = recognitionConstructor();
   if (!Constructor) throw new Error('RECOGNITION_UNAVAILABLE');
@@ -22,42 +23,52 @@ export function listenToTrack(track: MediaStreamTrack, callbacks: {
   let failures = 0, completed = '', stopPromise: Promise<void> | undefined, resolveStop: (() => void) | undefined;
   const settle = () => { resolveStop?.(); resolveStop = undefined; };
   function run() {
-    if (stopping || track.readyState !== 'live') return;
-    const current = new Constructor!();
-    const input = track.clone();
+    if (stopping) return;
+    if (track.readyState !== 'live') { callbacks.interrupted(); return; }
+    let current: BrowserRecognition, input: MediaStreamTrack;
+    try { current = new Constructor!(); input = track.clone(); }
+    catch { callbacks.interrupted(); return; }
     const results = new Map<number, string>();
     const base = completed;
-    let progressed = false, terminal = false;
+    let progressed = false, terminal = false, fault = false, ended = false;
     instance = current;
-    current.lang = 'zh-CN'; current.continuous = true; current.interimResults = false;
-    current.onstart = () => { if (!stopping && instance === current) callbacks.ready(); };
+    current.lang = 'zh-CN'; current.continuous = true; current.interimResults = true;
+    let watchdog: ReturnType<typeof setTimeout>;
+    const end = () => {
+      if (ended) return; ended = true; clearTimeout(watchdog); input.stop();
+      if (instance !== current) return;
+      instance = null; callbacks.interim?.('');
+      if (stopping) { settle(); return; }
+      if (progressed || !fault) failures = 0;
+      const delay = fault ? [500, 1500, 3000][failures++] : 500;
+      if (terminal || delay === undefined || track.readyState !== 'live') { callbacks.interrupted(); return; }
+      callbacks.restarting?.(); timer = setTimeout(run, delay);
+    };
+    watchdog = setTimeout(() => { fault = true; end(); current.abort(); }, 5000);
+    current.onstart = () => { clearTimeout(watchdog); if (!stopping && instance === current) callbacks.ready(); };
     current.onresult = event => {
       if (instance !== current) return;
+      const interim: string[] = [];
       for (let index = 0; index < event.results.length; index++) {
         const result = event.results[index];
         if (result.isFinal) results.set(index, result[0]?.transcript ?? '');
+        else interim.push(result[0]?.transcript ?? '');
       }
       const text = [...results].sort(([a], [b]) => a - b).map(([, value]) => value).join('');
       progressed ||= !!text.trim();
       completed = base + text; callbacks.text(completed);
+      callbacks.interim?.(interim.join(''));
     };
     current.onerror = event => {
       if (stopping || instance !== current) return;
       terminal = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].includes(event.error);
-      callbacks.interrupted();
+      fault = event.error !== 'no-speech';
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => { end(); current.abort(); }, 1000);
     };
-    current.onend = () => {
-      input.stop();
-      if (instance !== current) return;
-      instance = null;
-      if (stopping) { settle(); return; }
-      if (progressed) failures = 0;
-      const delay = [500, 1500, 3000][failures++];
-      if (terminal || delay === undefined) { callbacks.interrupted(); return; }
-      timer = setTimeout(run, delay);
-    };
+    current.onend = end;
     try { current.start(input); }
-    catch { input.stop(); instance = null; callbacks.interrupted(); }
+    catch { fault = true; end(); }
   }
   run();
   return { stop() {
@@ -67,7 +78,7 @@ export function listenToTrack(track: MediaStreamTrack, callbacks: {
     if (!current) return Promise.resolve();
     stopPromise = new Promise(resolve => {
       const timeout = setTimeout(() => {
-        if (instance === current) { current.onresult = null; instance = null; current.abort(); callbacks.interrupted(); }
+        if (instance === current) { current.onresult = null; current.onend?.(); instance = null; current.abort(); }
         settle();
       }, 5000);
       resolveStop = () => { clearTimeout(timeout); resolve(); };

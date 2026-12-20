@@ -56,6 +56,43 @@ async function controller() {
   await instance.initialize(); return instance;
 }
 describe('product recording controller', () => {
+  it('keeps interim text transient, clears recovered warnings and appends after paused edits', async () => {
+    const instance = await controller(); await instance.resume();
+    speechCallbacks.interim?.('还没确认');
+    expect(instance.state.interim).toBe('还没确认'); expect(instance.state.session.editorText).toBe('');
+    speechCallbacks.text('第一句'); speechCallbacks.interrupted();
+    expect(instance.state.issue).toBe(''); expect(instance.state.recognitionIssue).not.toBe('');
+    speechCallbacks.ready(); expect(instance.state.recognitionIssue).toBe('');
+    instance.edit('录音中不应覆盖'); expect(instance.state.session.editorText).toBe('第一句');
+    await instance.pause(); instance.edit('人工修正。');
+    await instance.resume(); speechCallbacks.text('新句'); await instance.finish();
+    expect(instance.state.session.editorText).toBe('人工修正。新句'); expect(instance.state.interim).toBe('');
+  });
+  it('pauses on capture failure and keeps recognition faults independent of storage warnings', async () => {
+    const instance = await controller(); await instance.resume();
+    captureCallbacks.failure();
+    await vi.waitFor(() => expect(instance.state.capture).toBe('paused'));
+    expect(instance.state.issue).toContain('采集设备');
+    speechCallbacks.ready(); expect(instance.state.issue).toContain('采集设备');
+  });
+  it('bounds a hung stop without claiming that the audio is finalized or allowing submission', async () => {
+    const instance = await controller(); await instance.resume(); speechCallbacks.text('已有文字');
+    stopped.mockImplementation(() => new Promise(() => {}));
+    const finish = instance.finish(); await vi.advanceTimersByTimeAsync(15000); await finish;
+    expect(instance.state.session.segments[0].finalized).toBe(false);
+    expect(instance.state.issue).toContain('超时');
+    await expect(instance.freeze()).rejects.toThrow('STORAGE_FAILED');
+  });
+  it('bounds a hung save, pauses capture and does not mark the segment saved', async () => {
+    const instance = await controller(); await instance.resume();
+    mocks.saveRecording.mockImplementationOnce(() => new Promise(() => {}));
+    const chunk = captureCallbacks.chunk(new Blob(['audio']));
+    const failure = expect(chunk).rejects.toThrow('STORAGE_TIMEOUT');
+    await vi.advanceTimersByTimeAsync(10000); await failure;
+    await vi.waitFor(() => expect(instance.state.capture).toBe('paused'));
+    expect(instance.state.session.segments[0].finalized).toBe(false);
+    await expect(instance.freeze()).rejects.toThrow('STORAGE_FAILED');
+  });
   it('serializes pause and finish, finalizes the last chunk once, and excludes paused time', async () => {
     const instance = await controller(); await instance.resume();
     speechCallbacks.text('第一段');
