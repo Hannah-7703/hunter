@@ -99,6 +99,7 @@ export function RecordingCapture({ userId, onClose, onSubmit }: {
         {recording ? <div className="sheet-text sheet-text--typing recording-stream" ref={liveText} role="log" aria-live="off" aria-label="实时转写文字"
           onScroll={event => { const element = event.currentTarget; followText.current = element.scrollHeight - element.scrollTop - element.clientHeight < 40; }}>
           {view?.session.editorText}<span className="recording-interim">{view?.interim}</span>
+          <span className="recording-live-caret" aria-hidden="true" />
           {!view?.session.editorText && !view?.interim && <span className="recording-placeholder">说出此刻的想法，识别文字会显示在这里…</span>}
         </div> : <textarea className="sheet-text sheet-text--typing" value={view?.session.editorText ?? ''} aria-label="录音文字" readOnly={busy || view?.session.submission !== 'unsubmitted'}
           onChange={event => { setIssue(''); controller.current?.edit(event.target.value); }} />

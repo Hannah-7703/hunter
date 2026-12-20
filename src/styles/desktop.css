@@ -1586,6 +1586,8 @@ textarea.sheet-text--typing { background:var(--glass-inset-background); box-shad
 .recording-workspace .sheet-text { flex:1; width:100%; height:auto; min-height:0; overflow:auto; background:var(--glass-inset-background); box-shadow:var(--glass-inset-shadow) }
 .recording-stream { font-size:18px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere }
 .recording-interim,.recording-placeholder { opacity:.55 }
+.recording-live-caret { display:inline-block; width:3px; height:1em; margin-left:2px; vertical-align:-.12em; background:#4b2c72; animation:recording-caret-blink 1s step-end infinite }
+@keyframes recording-caret-blink { 0%,100% { opacity:1 } 50% { opacity:0 } }
 .recording-workspace .recording-issue { margin:0; font-size:14px; flex-shrink:0 }
 .recording-issue--critical { color:#873e54 }
 .capture-sheet textarea.sheet-text { font-size:18px; line-height:1.7 }
@@ -1613,6 +1615,7 @@ textarea.sheet-text--typing { background:var(--glass-inset-background); box-shad
 }
 @media (prefers-reduced-motion:reduce) {
   .recording-slide { transition:none }
+  .recording-live-caret { animation:none; opacity:1 }
 }
 @media (prefers-reduced-motion:reduce) {
   .canvas-node--pulse,.node-text-overlay--pulse { animation:none; outline:2px solid #736898; outline-offset:4px }
