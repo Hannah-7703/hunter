@@ -1518,6 +1518,28 @@ textarea.sheet-text--typing { background:var(--glass-inset-background); box-shad
 .theme-entry--editing textarea { min-height:1.6em; resize:none; overflow:hidden; font:inherit; color:inherit }
 .theme-entry--editing > textarea { margin-top:8px; font-size:13px; line-height:1.7 }
 .context-row:focus-visible,.canvas-node:focus-visible { outline:2px solid #736898; outline-offset:3px }
+
+.keyword-search__form { display:flex; gap:8px; margin:24px 0 14px }
+.keyword-search__form input { flex:1; min-width:0; padding:12px; border:1px solid rgba(100,90,130,.3); border-radius:12px; background:rgba(255,255,255,.55); color:#30313a; font:inherit }
+.keyword-search__form button,.search-result__overlay button { padding:10px 14px; border:1px solid rgba(100,90,130,.25); border-radius:12px; background:rgba(255,255,255,.8); color:#48405f; font:inherit; cursor:pointer }
+.keyword-search button:disabled { opacity:.5; cursor:default }
+.keyword-search__status { color:#656574; font-size:13px; line-height:1.7; overflow-wrap:anywhere }
+.keyword-search__results { display:grid; gap:17px; margin-top:18px }
+.search-result { border:1px solid rgba(255,255,255,.65); border-radius:22px; background:linear-gradient(145deg,rgba(255,255,255,.4),rgba(230,227,255,.24)); box-shadow:0 12px 22px rgba(93,93,138,.07); overflow:hidden }
+.search-result__body { position:relative }
+.search-result__content { padding:21px 22px; overflow-wrap:anywhere }
+.search-result strong { display:block; font-size:16px; line-height:1.6; white-space:pre-wrap }
+.search-result p { margin:8px 0 12px; color:#656574; font-size:14px; line-height:1.7; white-space:pre-wrap }
+.search-result__detail--collapsed { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden }
+.search-result__theme { color:#777180; font-size:12px }
+.search-result__overlay { position:absolute; inset:0; display:flex; justify-content:center; align-items:center; background:rgba(115,115,125,.65); opacity:0; pointer-events:none }
+.search-result__body:hover .search-result__overlay,.search-result__body:focus-within .search-result__overlay { opacity:1; pointer-events:auto }
+.search-result__expand { display:block; margin:0 22px 16px auto; padding:4px 0; border:0; background:transparent; color:#645a80; font:inherit; font-size:13px; cursor:pointer }
+.keyword-search input:focus-visible,.keyword-search button:focus-visible { outline:2px solid #736898; outline-offset:3px }
+.note-glass-card--search-match { outline:2px solid #736898; outline-offset:3px }
+@media (hover:none) {
+  .search-result__overlay { position:static; opacity:1; pointer-events:auto; background:transparent; padding:0 22px 16px; justify-content:flex-end }
+}
 .canvas-node { touch-action:none }
 @keyframes node-location-pulse { 0%,100% { transform:scale(1) } 50% { transform:scale(1.5) } }
 .canvas-node--pulse,.node-text-overlay--pulse { animation:node-location-pulse 600ms var(--ease-in-out) 2; transform-origin:center }

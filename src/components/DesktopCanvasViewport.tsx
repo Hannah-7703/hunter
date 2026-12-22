@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import type { MindNode, Theme } from '@/shared/domain';
 import { nodeDiameter } from '@/shared/canvasPacking';
@@ -9,6 +9,7 @@ import { DEFAULT_VIEWPORT, getBounds, getDensestScatterCenter, getNodeContentLev
 import { NodeContent } from '@/components/NodeContent';
 import { NodeMaterial } from '@/components/NodeMaterial';
 import { layoutThemeLabels } from '@/lib/themeLabelLayout';
+import { createCanvasGuidance } from '@/lib/canvasGuidance';
 import { dropTheme, magnetizedPosition, themeFootprints, type LocationTarget, type NodePosition, type NodeMoveSource, type ThemeFootprint } from '@/shared/nodeEditing';
 
 export type LocationRequest = { targets: LocationTarget[]; cycle: number; pulse?: boolean };
@@ -27,6 +28,7 @@ type DesktopCanvasViewportProps = {
   onOpenRecording: () => void;
   onOpenTyping: () => void;
   onOpenRecords: () => void;
+  onOpenSearch: () => void;
   locationRequest: LocationRequest | null;
   editingBlocked: boolean;
   onMoveNode: (node: MindNode, position: NodePosition, source: NodeMoveSource) => Promise<boolean>;
@@ -39,7 +41,27 @@ export function getNodeDiameter(node: MindNode): number {
   return nodeDiameter(node.id, node.themeId !== null);
 }
 
-export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, previewThemeId, previewScatter, previewCycle, drawerWidth, onNodeHover, onNodeLeave, onOpenRecording, onOpenTyping, onOpenRecords, locationRequest, editingBlocked, onMoveNode, onDeleteNode, onInteraction, onNotice }: DesktopCanvasViewportProps) {
+// Keep event identities stable without retaining stale workspace state in handlers.
+// Unrelated parent updates run this small boundary, not the node rendering tree.
+export function DesktopCanvasViewport(props: DesktopCanvasViewportProps) {
+  const latest = useRef(props);
+  useLayoutEffect(() => { latest.current = props; }, [props]);
+  const callbacks = useMemo(() => ({
+    onNodeHover: (node: MindNode) => latest.current.onNodeHover(node),
+    onNodeLeave: () => latest.current.onNodeLeave(),
+    onOpenRecording: () => latest.current.onOpenRecording(),
+    onOpenTyping: () => latest.current.onOpenTyping(),
+    onOpenRecords: () => latest.current.onOpenRecords(),
+    onOpenSearch: () => latest.current.onOpenSearch(),
+    onMoveNode: (...args: Parameters<DesktopCanvasViewportProps['onMoveNode']>) => latest.current.onMoveNode(...args),
+    onDeleteNode: (node: MindNode) => latest.current.onDeleteNode(node),
+    onInteraction: () => latest.current.onInteraction(),
+    onNotice: (message: string) => latest.current.onNotice(message),
+  }), []);
+  return <CanvasViewportView {...props} {...callbacks} />;
+}
+
+const CanvasViewportView = memo(function CanvasViewportView({ themes, nodes, ready, activeNodeId, previewThemeId, previewScatter, previewCycle, drawerWidth, onNodeHover, onNodeLeave, onOpenRecording, onOpenTyping, onOpenRecords, onOpenSearch, locationRequest, editingBlocked, onMoveNode, onDeleteNode, onInteraction, onNotice }: DesktopCanvasViewportProps) {
   const viewportElement = useRef<HTMLDivElement>(null);
   const transformElement = useRef<HTMLDivElement>(null);
   const dragStart = useRef<CanvasPoint | null>(null);
@@ -50,12 +72,8 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
   const [viewport, setViewport] = useState<CanvasViewport>(DEFAULT_VIEWPORT);
   const [zoomEditing, setZoomEditing] = useState(false);
   const [zoomDraft, setZoomDraft] = useState('');
-  const [guidedPan, setGuidedPan] = useState(false);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-  const [previewCueThemeId, setPreviewCueThemeId] = useState<string | null>(null);
   const initiallyFitted = useRef(false);
-  const [cueNodeId, setCueNodeId] = useState<string | null>(null);
-  const [pulseNodeId, setPulseNodeId] = useState<string | null>(null);
   const [draggedNode, setDraggedNode] = useState<MindNode | null>(null);
   const [magnetTarget, setMagnetTarget] = useState<ThemeFootprint | null>(null);
   const [flowNode, setFlowNode] = useState<MindNode | null>(null);
@@ -73,8 +91,6 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
   const landingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deleteZone = useRef<HTMLDivElement>(null);
   const nodeDrag = useRef<{ node: MindNode; start: CanvasPoint; origin: CanvasPoint; footprints: ThemeFootprint[]; changed: boolean; next: MindNode; deleting: boolean; holding: boolean; fromHolding: boolean } | null>(null);
-  const guidanceTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const guiding = useRef(false);
   const live = useRef({ themes, nodes });
   useEffect(() => { live.current = { themes, nodes }; }, [themes, nodes]);
   const displayNodes = draggedNode ? nodes.map(node => node.id === draggedNode.id ? draggedNode : node) : nodes;
@@ -87,13 +103,31 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
   const visibleWidth = canvasSize.width - drawerWidth;
 
   const scheduleViewport = useCallback((next: CanvasViewport) => {
+    const previous = pendingViewport.current;
+    if (previous.scale === next.scale && previous.panX === next.panX && previous.panY === next.panY) return;
     pendingViewport.current = next;
     if (raf.current !== null) return;
     raf.current = requestAnimationFrame(() => {
       raf.current = null;
-      setViewport(pendingViewport.current);
+      setViewport(current => {
+        const next = pendingViewport.current;
+        return current.scale === next.scale && current.panX === next.panX && current.panY === next.panY ? current : next;
+      });
     });
   }, []);
+
+  const [guidance] = useState(createCanvasGuidance);
+  useEffect(() => guidance.connect({
+    pan: scheduleViewport,
+    freeze: () => {
+      if (!transformElement.current) return;
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(transformElement.current).transform);
+      scheduleViewport({ scale: matrix.a, panX: matrix.e, panY: matrix.f });
+    },
+  }), [guidance, scheduleViewport]);
+  const { guidedPan, themeId: previewCueThemeId, nodeId: cueNodeId, pulseNodeId } = useSyncExternalStore(
+    guidance.subscribe, guidance.getSnapshot, guidance.getServerSnapshot);
+  const stopGuidance = guidance.stop;
 
   useEffect(() => {
     if (!initiallyFitted.current && nodes.length && canvasSize.width && canvasSize.height) {
@@ -102,53 +136,33 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
     }
   }, [nodes.length,bounds,canvasSize,scheduleViewport]);
 
-  const stopGuidance = useCallback(() => {
-    guidanceTimers.current.forEach(clearTimeout); guidanceTimers.current = [];
-    if (guiding.current && transformElement.current) {
-      const matrix = new DOMMatrixReadOnly(getComputedStyle(transformElement.current).transform);
-      scheduleViewport({ scale: matrix.a, panX: matrix.e, panY: matrix.f });
-    }
-    guiding.current = false; setGuidedPan(false); setPreviewCueThemeId(null); setCueNodeId(null); setPulseNodeId(null);
-  }, [scheduleViewport]);
   useEffect(() => {
-    stopGuidance();
-    if (editingBlocked || nodeDrag.current || visibleWidth <= 0 || !canvasSize.height) return;
     const targets: (LocationTarget | { kind: 'scatters'; id: string })[] = locationRequest?.targets
       ?? (previewThemeId ? [{ kind: 'theme', id: previewThemeId }] : previewScatter ? [{ kind: 'scatters', id: '' }] : []);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const delay = (fn: () => void, ms: number) => { guidanceTimers.current.push(setTimeout(fn, ms)); };
-    function station(index: number) {
+    guidance.start(index => {
+      if (editingBlocked || nodeDrag.current || visibleWidth <= 0 || !canvasSize.height) return undefined;
       const target = targets[index];
-      if (!target) { guiding.current = false; setGuidedPan(false); return; }
+      if (!target) return undefined;
       const current = live.current;
       const node = target.kind === 'node' ? current.nodes.find(node => node.id === target.id) : null;
       const points = current.nodes.filter(node => node.themeId === (target.kind === 'scatters' ? null : target.id)).map(node => ({ x: node.canvasX, y: node.canvasY }));
       const bounds = getBounds(points);
       const center = target.kind === 'node' ? node && { x: node.canvasX, y: node.canvasY }
         : target.kind === 'scatters' ? getDensestScatterCenter(points) : bounds && { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
-      if (!center) { station(index + 1); return; }
-      setPreviewCueThemeId(null); setCueNodeId(null); setPulseNodeId(null);
+      if (!center) return null;
       const scale = pendingViewport.current.scale;
       const alreadyVisible = !!node && hasVisibleBall([{ ...center, radius: getNodeDiameter(node) / 2 }], pendingViewport.current, visibleWidth, canvasSize.height);
       const shouldPan = !locationRequest?.pulse || !alreadyVisible;
-      if (shouldPan) {
-        guiding.current = !reduce; setGuidedPan(!reduce);
-        scheduleViewport({ scale, panX: visibleWidth / 2 - center.x * scale, panY: canvasSize.height / 2 - center.y * scale });
-      }
-      delay(() => {
-        if (locationRequest?.pulse && node) setPulseNodeId(node.id);
-        else if (target.kind === 'theme') setPreviewCueThemeId(target.id);
-        else if (node) setCueNodeId(node.id);
-        delay(() => { setPreviewCueThemeId(null); setCueNodeId(null); setPulseNodeId(null); station(index + 1); }, locationRequest?.pulse ? 1200 : 3000);
-      }, shouldPan && !reduce ? 240 : 0);
-    }
-    station(0);
-    return stopGuidance;
-  }, [previewThemeId, previewScatter, previewCycle, locationRequest, visibleWidth, canvasSize.height, editingBlocked, scheduleViewport, stopGuidance]);
+      return { kind: target.kind, id: target.id, pulse: !!locationRequest?.pulse, animate: !reduce,
+        viewport: shouldPan ? { scale, panX: visibleWidth / 2 - center.x * scale, panY: canvasSize.height / 2 - center.y * scale } : null };
+    });
+    return guidance.cancel;
+  }, [previewThemeId, previewScatter, previewCycle, locationRequest, visibleWidth, canvasSize.height, editingBlocked, guidance]);
   useEffect(() => {
     const hide = () => { if (document.hidden) stopGuidance(); };
     document.addEventListener('visibilitychange', hide);
-    return () => { document.removeEventListener('visibilitychange', hide); guidanceTimers.current.forEach(clearTimeout); };
+    return () => { document.removeEventListener('visibilitychange', hide); };
   }, [stopGuidance]);
 
   useEffect(() => () => {
@@ -161,7 +175,8 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
   useEffect(() => {
     const element = viewportElement.current;
     if (!element) return;
-    const updateSize = () => setCanvasSize({ width: element.clientWidth, height: element.clientHeight });
+    const updateSize = () => setCanvasSize(current => current.width === element.clientWidth && current.height === element.clientHeight
+      ? current : { width: element.clientWidth, height: element.clientHeight });
     updateSize();
     const observer = new ResizeObserver(updateSize);
     observer.observe(element);
@@ -325,7 +340,7 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
                 event.stopPropagation(); stopGuidance(); onInteraction(); onNodeLeave();
                 viewportElement.current?.setPointerCapture(event.pointerId);
                 nodeDrag.current = { node, next: node, origin: { x: node.canvasX, y: node.canvasY }, footprints: themeFootprints(themes, nodes, node.id), start: { x: event.clientX, y: event.clientY }, changed: false, deleting: false, holding: false, fromHolding: false };
-              }} onPointerEnter={event => { if (event.pointerType === 'mouse' && !isDragging.current && !guiding.current) onNodeHover(node); }} onPointerLeave={onNodeLeave}>
+              }} onPointerEnter={event => { if (event.pointerType === 'mouse' && !isDragging.current && !guidance.getSnapshot().guidedPan) onNodeHover(node); }} onPointerLeave={onNodeLeave}>
               <NodeMaterial alt="" asset={getNodeAsset(node.id, theme?.colorKey ?? null)} size={diameter} />
             </button>;
           })}
@@ -391,10 +406,11 @@ export function DesktopCanvasViewport({ themes, nodes, ready, activeNodeId, prev
         <ToolButton label="录音展示" onClick={onOpenRecording} icon={<><rect x="8" y="3" width="8" height="12" rx="4" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7" /></>} />
         <ToolButton label="文字输入展示" onClick={onOpenTyping} icon={<><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></>} />
         <ToolButton label="打开记录库" onClick={onOpenRecords} icon={<><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v18M12 8h4M12 12h4" /></>} />
+        <ToolButton label="搜索观点" onClick={onOpenSearch} icon={<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>} />
       </nav>
     </section>
   );
-}
+});
 
 function NodeAbsorptionFlow({ node, target, scale, color, exiting }: { node: MindNode; target: ThemeFootprint; scale: number; color: string; exiting: boolean }) {
   const dx = target.x - node.canvasX, dy = target.y - node.canvasY;

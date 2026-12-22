@@ -57,7 +57,7 @@ function NoteSection({ title, children }: { title: string; children: ReactNode }
   </details>;
 }
 
-export function NoteEditor({ note, userId, invalid, onSaved, onPointHover }: { note: WorkspaceNote; userId: string; invalid: boolean; onSaved: () => void; onPointHover?: (id: string | null) => void }) {
+export function NoteEditor({ note, userId, invalid, onSaved, onPointHover, highlightedPointId }: { note: WorkspaceNote; userId: string; invalid: boolean; onSaved: () => void; onPointHover?: (id: string | null) => void; highlightedPointId?: string }) {
   const key = `aha-v3:${userId}:note-edit:${note.id}`;
   const [value, setValue] = useState(() => fields(note));
   const [message, setMessage] = useState('');
@@ -183,7 +183,7 @@ export function NoteEditor({ note, userId, invalid, onSaved, onPointHover }: { n
           <div className="note-detail"><NoteField label="情绪洞察详情" value={emotion.detail} maxLength={4000} editable={note.canEdit}
             onChange={detail => change({ ...value, emotionInsight: { ...emotion, detail } })} /></div>
         </article>}
-        {value.keyPoints.map((point, index) => <article className="note-glass-card" key={point.id} tabIndex={0}
+        {value.keyPoints.map((point, index) => <article className={`note-glass-card${point.id === highlightedPointId ? ' note-glass-card--search-match' : ''}`} data-source-item-id={point.id} key={point.id} tabIndex={0}
           onPointerEnter={event => { if (event.pointerType === 'mouse') onPointHover?.(point.id); }} onPointerLeave={() => onPointHover?.(null)}
           onFocus={event => { if (event.target === event.currentTarget) onPointHover?.(point.id); else onPointHover?.(null); }}
           onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) onPointHover?.(null); }}>

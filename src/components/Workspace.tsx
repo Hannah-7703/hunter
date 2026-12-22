@@ -9,6 +9,7 @@ import { ThemeListEntry } from '@/components/ThemeListEntry';
 import { NoteExport } from '@/components/NoteExport';
 import { CompletionToast } from '@/components/CompletionToast';
 import { RecordingCapture } from '@/components/RecordingCapture';
+import { KeywordSearch, type KeywordSearchState } from '@/components/KeywordSearch';
 import { clearAcceptedRecording } from '@/lib/recording/recordingStorage';
 import { COMPLETION_NOTICE_DURATION_MS, completionNotifications, nodeMoveNotice, type CompletionNotice } from '@/shared/completionNotice';
 import { themeMarkdown } from '@/lib/noteExport';
@@ -16,6 +17,7 @@ import { nodeExpectation, orderedContextNodes, type LocationTarget, type NodePos
 import type { SavedTheme, ThemeEdit } from '@/shared/themeEditing';
 import { clearAcceptedDraft, restoreDraft, restorePendingDrafts, storeDraft, type LocalDraft } from '@/lib/draftStorage';
 import { loadWorkspace, shouldAdvanceOperation, workspaceRequest, WorkspaceApiError, type WorkspaceData } from '@/lib/workspaceClient';
+import { reconcileWorkspace } from '@/lib/reconcileWorkspace';
 import { MAX_INPUT_LENGTH, parseSubmitNote, type NoteOperationStatus } from '@/shared/noteOperation';
 import type { WorkspaceNote } from '@/shared/workspace';
 import type { MindNode } from '@/shared/domain';
@@ -23,7 +25,8 @@ import type { ThemeTitle } from '@/shared/themeTitle';
 
 type Tab = '记录' | '主题';
 type ContextPanel = { kind: 'context'; themeId: string | null; scrollTop?: number };
-type Panel = { kind: 'records' } | ContextPanel | { kind: 'notes'; noteId: string; fromRecords: boolean; returnTo?: ContextPanel } | null;
+type SearchPanel = { kind: 'search'; scrollTop?: number; focusNodeId?: string };
+type Panel = { kind: 'records' } | ContextPanel | SearchPanel | { kind: 'notes'; noteId: string; sourceItemId?: string; fromRecords: boolean; returnTo?: ContextPanel | SearchPanel } | null;
 type Submission = { id: string; text: string; landed: boolean; noteId?: string; invalid?: boolean; issue?: string };
 const inputValidationMessage = '请补充可分析的内容，不能只输入空白、符号或语气词。';
 const invalidResultTitle = '未提炼出有效内容';
@@ -95,6 +98,7 @@ function UserWorkspace({ userId }: { userId: string }) {
   const pendingOrders = useRef(new Map<string, number>());
   const [retryIssue, setRetryIssue] = useState<{ id: string; message: string } | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  const [search, setSearch] = useState<KeywordSearchState>({ input: '', query: '', expanded: [] });
   const [tab, setTab] = useState<Tab>('记录');
   const [previewThemeId, setPreviewThemeId] = useState<string | null>(null);
   const [previewScatter, setPreviewScatter] = useState(false);
@@ -181,7 +185,7 @@ function UserWorkspace({ userId }: { userId: string }) {
         return order === undefined ? value : { ...value, listOrder: order };
       });
       const value = visibleWorkspace(loaded, deletedNotes.current);
-      setData(value); setError('');
+      setData(current => reconcileWorkspace(current, value)); setError('');
       return value;
     }).catch(failure => {
       if (generation === epoch.current && !(failure instanceof DOMException && failure.name === 'AbortError')) {
@@ -369,8 +373,16 @@ function UserWorkspace({ userId }: { userId: string }) {
   useLayoutEffect(() => {
     if (!drawer.current) return;
     if (panelKind === 'records') drawer.current.scrollTop = recordsScroll.current;
-    else if (panel?.kind === 'context') drawer.current.scrollTop = panel.scrollTop ?? 0;
+    else if (panel?.kind === 'context' || panel?.kind === 'search') drawer.current.scrollTop = panel.scrollTop ?? 0;
     else drawer.current.scrollTop = 0;
+    if (panel?.kind === 'notes' && panel.sourceItemId) {
+      const point = drawer.current.querySelector<HTMLElement>(`[data-source-item-id="${CSS.escape(panel.sourceItemId)}"]`);
+      if (point) {
+        const section = point.closest('details');
+        if (section) section.open = true;
+        point.scrollIntoView({ block: 'center' });
+      }
+    }
   }, [panelKind, openedNoteId, panel]);
   const closePresentation = useCallback(() => {
     foreground.current = null; setSubmission(null); setCompletionNotices([]); typingRef.current = false; setTyping(false); stopLocation(); openPanel(null);
@@ -777,7 +789,8 @@ function UserWorkspace({ userId }: { userId: string }) {
         if (recordingOpen) return;
         clearHover(); setPreviewThemeId(null); setPreviewScatter(false); showTyping(false); setRecordingOpen(true);
       }}
-      onOpenRecords={() => { closePresentation(); openPanel({ kind: 'records' }); }} />
+      onOpenRecords={() => { closePresentation(); openPanel({ kind: 'records' }); }}
+      onOpenSearch={() => { if (!recordingOpen) { closePresentation(); openPanel({ kind: 'search' }); } }} />
     {loading && !error && <div className="glass-status-pill" role="status">正在加载工作台…</div>}
     {!loading && (error || (!data.nodes.length && !typing && !drawerOpen && !moving && !active)) && <section className="workspace-status" role="status">
       <p>{error || '画布还没有节点，写下第一篇记录吧'}</p>{error && <button className="organize" onClick={() => void refresh()}>重试读取</button>}
@@ -793,6 +806,14 @@ function UserWorkspace({ userId }: { userId: string }) {
       onScroll={event => { if (panelKind === 'records') recordsScroll.current = event.currentTarget.scrollTop; }}>
       {drawerOpen && <button className="drawer-close" onClick={closePresentation} aria-label="关闭抽屉">×</button>}
       {shownPanel?.kind === 'context' && contextContent(shownPanel.themeId)}
+      {shownPanel?.kind === 'search' && <KeywordSearch nodes={data.nodes} themes={data.themes} noteIds={new Set(data.notes.map(note => note.id))}
+        state={search} onChange={setSearch} loading={loading} error={error} onRetry={() => void refresh()} focusNodeId={shownPanel.focusNodeId}
+        onSource={node => {
+          const scrollTop = drawer.current?.scrollTop ?? 0;
+          foreground.current = null; setSubmission(null);
+          openPanel({ kind: 'notes', noteId: node.noteId, sourceItemId: node.sourceItemId, fromRecords: false,
+            returnTo: { kind: 'search', scrollTop, focusNodeId: node.id } });
+        }} />}
       {shownPanel?.kind === 'records' && <section className="records-drawer" aria-label="记录库"><nav className="record-tabs">{(['记录', '主题'] as const).map(value => <button className={tab === value ? 'record-tabs__active' : ''} key={value} onClick={() => { recordsScroll.current = 0; if (drawer.current) drawer.current.scrollTop = 0; setTab(value); }}>{value}</button>)}</nav>
         {tab === '记录' && <>
           <div className="record-stats">{[[data.themes.length, '主题'], [data.nodes.length, '节点'], [data.notes.length, '记录']].map(([count, label]) => <div key={label}><strong>{count}</strong><span>{label}</span></div>)}</div>
@@ -823,7 +844,7 @@ function UserWorkspace({ userId }: { userId: string }) {
         {noteOperation?.errorCode && <p className="note-task-status">{noteOperation.stage === 'nodes_saved' ? '节点已添加到图谱，AI 聚类暂未完成。' : '处理尚未完成，内容已保存'}{' '}<button className="note-action" type="button" disabled={retrying !== null} onClick={() => void retryTask(noteOperation)}>{retrying === noteOperation.operationId ? '正在重试…' : noteOperation.stage === 'nodes_saved' ? '再次尝试' : '继续处理'}</button></p>}
         {submission?.issue && !noteOperation?.errorCode && <p className="note-task-status" role="status">{submission.issue}</p>}
         {retryIssue && retryIssue.id === noteOperation?.operationId && <p className="note-task-status" role="status">{retryIssue.message}</p>}
-        <NoteEditor key={note.id} note={note} userId={userId} invalid={note.cleanedOriginal === null && note.title === invalidResultTitle} onSaved={() => { void refresh(); }} onPointHover={id => {
+        <NoteEditor key={note.id} note={note} userId={userId} highlightedPointId={shownPanel?.kind === 'notes' ? shownPanel.sourceItemId : undefined} invalid={note.cleanedOriginal === null && note.title === invalidResultTitle} onSaved={() => { void refresh(); }} onPointHover={id => {
           const node = id ? data.nodes.find(node => node.noteId === note.id && node.sourceItemId === id) : null;
           if (node) locate([{ kind: node.themeId ? 'theme' : 'node', id: node.themeId ?? node.id }]); else setLocationRequest(null);
         }} />
